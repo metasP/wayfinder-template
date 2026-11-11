@@ -238,7 +238,7 @@ Ticket:
 | `status_note` | when `waiting` | string | `wait`; cleared by `release` and `resolve` |
 | `wait_until` | no | `YYYY-MM-DD` | `wait --until`; cleared on leaving `waiting` |
 | `claimed_by` | when `claimed` | string (see below) | `claim`; cleared by `release` and `resolve` |
-| `target_repo` | no | repo name | `new --target-repo` |
+| `target_repo` | no | repo name | `new --target-repo`, `target` |
 
 Map: `kind: map`, `title`, `status` (`draft | active | paused | done | dropped`), `status_since`. Optional fields:
 
@@ -307,7 +307,7 @@ Ticket transitions (Q24):
 | `claim <ref> [--by name] [--force]` | `open` → `claimed` | Re-read under the lock. Not blocked; map `active`. On a `serial` map, no other ticket of it `claimed` (`--force` skips this). Stamps `claimed_by`. |
 | `release <ref>` | `claimed`/`waiting` → `open` | Clears `claimed_by`, `status_note`, `wait_until`. Refuses a `claimed_by` other than the caller (found as for `claim`) unless `--force`; a ticket `wf migrate` marked `unknown (before wf)` is anyone's. |
 | `wait <ref> --note "…" [--until YYYY-MM-DD]` | `open`/`claimed` → `waiting` | Note required. Refuses a `claimed_by` other than the caller unless `--force`. |
-| `resolve <ref> --gist "…" [--answer-file <file>]` | `claimed`/`waiting` → `resolved` | `## Answer` non-empty and not the placeholder. Appends `- [[NN-slug]]: <gist>` to *Decisions so far*, re-reading the map under the lock. `--answer-file` first replaces the ticket's `## Answer` in the main checkout with the file's (its `## Answer` section when it has one, else all of it), in the same commit — how a session in a vault worktree resolves. |
+| `resolve <ref> --gist "…" [--answer-file <file>]` | `claimed`/`waiting` → `resolved` | `## Answer` non-empty and not the placeholder. Appends `- [[NN-slug]]: <gist>` to *Decisions so far*, re-reading the map under the lock. `--answer-file` first replaces the ticket's `## Answer` in the main checkout with the file's (its `## Answer` section when it has one, else all of it), in the same commit — how a session in a vault worktree resolves. A gist that starts with `--` is passed as `--gist="--…"` or `--gist -- "--…"`. |
 | `resolve <ref> --out-of-scope --gist "…"` | `open`/`claimed` → `resolved` | Appends to `## Out of scope` instead. |
 
 An `open` ticket can't be resolved directly unless `--out-of-scope` is given.
@@ -327,6 +327,8 @@ Other verbs:
 
 - `block <ref> <blocker-ref> [--remove]` adds or removes one edge. It writes a bare wikilink within an effort and
   a full-path wikilink across efforts, and rejects cycles.
+- `target <ref> <repo>` / `target <ref> --clear` sets or removes `target_repo`, in any ticket status. Setting the
+  value it already has writes nothing.
 - `bump-runs <repo/effort> [--count k]` allocates `runs+1 … runs+k` and prints the range.
 - `serial <repo/effort> on|off` writes `serial: true` on the map (`on`) or removes the key (`off`), in any map
   status. It refuses a map already in that state.

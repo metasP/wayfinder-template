@@ -558,3 +558,72 @@ describe("review follow-ups", () => {
     assert.equal(run(vault, ["block", "r/e#01", "nonsense", "--remove"]).code, 2)
   })
 })
+
+describe("wf resolve: a gist that starts with --", () => {
+  const claimed = () => vaultWith(effort([withBody(ticket("r/e/issues/01-a.md", { title: "A", status: "claimed", claimed_by: "me" }), ANSWERED)]))
+
+  for (const args of [["--gist=--type is a flag of new"], ["--gist", "--", "--type is a flag of new"]])
+    test(`${args[0]}${args[1] === "--" ? " --" : ""} records it verbatim`, () => {
+      const vault = claimed()
+      const r = run(vault, ["resolve", "r/e#01", ...args])
+      assert.equal(r.code, 0, r.stderr)
+      assert.match(read(vault, "r/e/map.md"), /^- \[\[01-a\]\]: --type is a flag of new$/m)
+    })
+
+  test("--gist \"--…\" is refused with both forms that work", () => {
+    const r = run(claimed(), ["resolve", "r/e#01", "--gist", "--type x"])
+    assert.equal(r.code, 2)
+    assert.match(r.stderr, /--gist needs a value — .*--gist="--type x" or --gist -- "--type x"/)
+  })
+})
+
+describe("wf target", () => {
+  const vault = () =>
+    vaultWith(
+      effort([
+        ticket("r/e/issues/01-a.md", { title: "A", target_repo: "wrong" }),
+        ticket("r/e/issues/02-b.md", { title: "B", status: "resolved" }),
+      ]),
+    )
+
+  test("replaces target_repo in place and commits", () => {
+    const v = vault()
+    const r = run(v, ["target", "r/e#01", "app", "--json"])
+    assert.equal(r.code, 0, r.stderr)
+    assert.deepEqual([r.json.data.target_repo, r.json.data.previous], ["app", "wrong"])
+    assert.match(frontmatterOf(v, "r/e/issues/01-a.md"), /^target_repo: app$/m)
+    assert.equal(lastCommit(v).subject, "wf(target): r/e#01")
+    assert.match(run(v, ["frontier", "--repo", "app"]).stdout, /r\/e#01/)
+  })
+
+  test("sets it on a ticket in any status, and --clear removes it", () => {
+    const v = vault()
+    assert.equal(run(v, ["target", "r/e#02", "app"]).code, 0)
+    assert.match(frontmatterOf(v, "r/e/issues/02-b.md"), /^target_repo: app$/m)
+    const r = run(v, ["target", "r/e#01", "--clear"])
+    assert.equal(r.code, 0, r.stderr)
+    assert.match(r.stdout, /target_repo cleared \(was wrong\)/)
+    assert.doesNotMatch(frontmatterOf(v, "r/e/issues/01-a.md"), /target_repo/)
+  })
+
+  test("the value it already has writes nothing", () => {
+    const v = vault()
+    const head = git(v, "rev-parse", "HEAD")
+    const r = run(v, ["target", "r/e#01", "wrong"])
+    assert.equal(r.code, 0, r.stderr)
+    assert.match(r.stdout, /already targets wrong \(nothing to write\)/)
+    assert.equal(git(v, "rev-parse", "HEAD"), head)
+  })
+
+  for (const [args, re] of [
+    [["target", "r/e#01"], /needs a <repo>/],
+    [["target", "r/e#01", "app", "--clear"], /not both/],
+    [["target", "r/e#01", "o/app"], /not a repo name/],
+    [["target", "r/e#09", "app"], /no ticket r\/e#09/],
+  ])
+    test(`${args.slice(1).join(" ")} is a usage error`, () => {
+      const r = run(vault(), args)
+      assert.equal(r.code, 2)
+      assert.match(r.stderr, re)
+    })
+})

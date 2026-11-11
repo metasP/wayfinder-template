@@ -71,6 +71,7 @@ describe("Edit", () => {
     ["claimed_by", { status: "claimed", claimed_by: "me" }, 'claimed_by: "me"', 'claimed_by: "you"', /wf\.mjs claim r\/e#03 --by/],
     ["status_note", { status: "waiting", status_note: "x" }, 'status_note: "x"', 'status_note: "y"', /wf\.mjs wait r\/e#03 --note/],
     ["wait_until", { status: "waiting", status_note: "x" }, 'status_note: "x"', 'status_note: "x"\nwait_until: 2030-01-01', /--until YYYY-MM-DD/],
+    ["target_repo", {}, "blockers: []", "blockers: []\ntarget_repo: app", /wf\.mjs target r\/e#03 <repo>.*--clear/],
     ["title", {}, 'title: "03-pick"', 'title: "better"', /`title` is written once by `node \S+wf\.mjs new`/],
     ["a key outside the schema", {}, "blockers: []", "blockers: []\nowner: me", /`owner` is not a tracker field.*wf\.mjs lint r\/e/],
     ["only the delimiter", {}, "---\n\n## Question", "---\n## Question", /only through wf.*wf\.mjs help/],
