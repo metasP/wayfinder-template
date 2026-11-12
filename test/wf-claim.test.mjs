@@ -284,7 +284,7 @@ describe("wf wait", () => {
 
   test("re-noting another holder's waiting ticket needs --force", () => {
     const waiting = { status: "waiting", claimed_by: "bob", status_note: "x" }
-    refused(oneTicket(waiting), ["wait", "r/e#01", "--note", "n", "--by", "alice"], /r\/e#01 is held by bob and you are alice — wait acts only on a claim you hold/, 'wf wait r/e#01 --note "…" --force (take it from bob)')
+    refused(oneTicket(waiting), ["wait", "r/e#01", "--note", "n", "--by", "alice"], /r\/e#01 is held by bob and you are alice — wait acts only on a claim you hold/, 'wf wait r/e#01 --note "…" --by bob (when that is you: the claim was stamped under another name)')
     const vault = oneTicket(waiting)
     assert.equal(run(vault, ["wait", "r/e#01", "--note", "n", "--by", "alice", "--force"]).code, 0)
     assert.match(frontmatterOf(vault, "r/e/issues/01-a.md"), /^status_note: "?n"?$/m)
@@ -371,18 +371,26 @@ describe("wf release and wf wait refuse a claim someone else holds", () => {
   const waitingOnBob = { status: "waiting", claimed_by: "bob", status_note: "vendor" }
 
   test("release by another caller", () => {
-    refused(oneTicket(heldByBob), ["release", "r/e#01", "--by", "alice"], /r\/e#01 is held by bob and you are alice — release acts only on a claim you hold/, "wf release r/e#01 --force (take it from bob)")
-    refused(oneTicket(waitingOnBob), ["release", "r/e#01", "--by", "alice"], /r\/e#01 is held by bob and you are alice/, "wf release r/e#01 --force (take it from bob)")
+    refused(oneTicket(heldByBob), ["release", "r/e#01", "--by", "alice"], /r\/e#01 is held by bob and you are alice — release acts only on a claim you hold/, "wf release r/e#01 --by bob (when that is you: the claim was stamped under another name)")
+    refused(oneTicket(waitingOnBob), ["release", "r/e#01", "--by", "alice"], /r\/e#01 is held by bob and you are alice/, "wf release r/e#01 --by bob (when that is you: the claim was stamped under another name)")
+    assert.match(run(oneTicket(heldByBob), ["release", "r/e#01", "--by", "alice"]).stderr, /^  or: wf release r\/e#01 --force \(take it from bob\)$/m)
   })
 
   test("wait by another caller", () => {
-    refused(oneTicket(heldByBob), ["wait", "r/e#01", "--note", "n", "--by", "alice"], /r\/e#01 is held by bob and you are alice — wait acts only on a claim you hold/, 'wf wait r/e#01 --note "…" --force (take it from bob)')
+    refused(oneTicket(heldByBob), ["wait", "r/e#01", "--note", "n", "--by", "alice"], /r\/e#01 is held by bob and you are alice — wait acts only on a claim you hold/, 'wf wait r/e#01 --note "…" --by bob (when that is you: the claim was stamped under another name)')
   })
 
-  test("a caller wf can't name is refused too, and told about --by", () => {
-    refused(oneTicket(heldByBob), ["release", "r/e#01"], /r\/e#01 is held by bob and wf can't tell who you are/, "wf release r/e#01 --force (take it from bob)")
+  test("the --by the refusal names is quoted for the shell when the holder has spaces", () => {
+    const vault = oneTicket({ status: "waiting", claimed_by: "session dab44a71 (dotdash-web)", status_note: "x" })
+    const r = run(vault, ["wait", "r/e#01", "--note", "n", "--by", "alice"])
+    assert.match(r.stderr, /^  fix: wf wait r\/e#01 --note "…" --by 'session dab44a71 \(dotdash-web\)' /m)
+    assert.equal(run(vault, ["wait", "r/e#01", "--note", "n", "--by", "session dab44a71 (dotdash-web)"]).code, 0)
+  })
+
+  test("a caller wf can't name is refused too, and told the --by that holds it", () => {
+    refused(oneTicket(heldByBob), ["release", "r/e#01"], /r\/e#01 is held by bob and wf can't tell who you are/, "wf release r/e#01 --by bob (when that is you: the claim was stamped under another name)")
     const r = run(oneTicket(heldByBob), ["release", "r/e#01"])
-    assert.match(r.stderr, /^  or: wf release r\/e#01 --by <name>$/m)
+    assert.match(r.stderr, /^  or: wf release r\/e#01 --force \(take it from bob\)$/m)
   })
 
   test("the session id names the caller the way claim stamps it", () => {

@@ -25,6 +25,7 @@ describe("usage errors exit 2", () => {
     [["lint", "/elsewhere/r/e/map.md"], /is not inside the vault/],
     [["frontier", "--from", "r/e#99"], /no ticket r\/e#99 in the vault/],
     [["frontier", "--", "--json"], /unexpected argument "--json"/],
+    [["new", "r/e", "--type", "task", "--title", "t", "--question", "q", "--blocker r/e#01"], /--blocker and its value arrived as one argument "--blocker r\/e#01" .* --blocker "r\/e#01" or --blocker="r\/e#01"/],
   ]
   for (const [args, message] of cases) {
     test(`wf ${args.join(" ") || "(nothing)"}`, () => {
@@ -68,7 +69,7 @@ describe("usage errors exit 2", () => {
     assert.match(top.stdout, /wf release <ref> \[--by name\] \[--force\] \[--json\]/)
     assert.match(top.stdout, /wf wait <ref> --note "…" \[--until YYYY-MM-DD\] \[--by name\] \[--force\] \[--json\]/)
     assert.match(top.stdout, /wf new <repo\/effort> --type research\|prototype\|grilling\|task\|R\|P\|G\|T --title "…" \[--question "…" \| stdin\] \[--blocker ref\]… \[--target-repo R\] \[--touches glob\]… \[--card url\] \[--json\]/)
-    assert.match(top.stdout, /wf resolve <ref> --gist "…" \[--answer-file <file>\] \[--out-of-scope\] \[--json\]/)
+    assert.match(top.stdout, /wf resolve <ref> \[--gist "…"\] \[--answer-file <file>\] \[--out-of-scope\] \[--json\]/)
     assert.match(top.stdout, /wf block <ref> <blocker-ref> \[--remove\] \[--json\]/)
     assert.match(top.stdout, /a blocker .* may also be NN alone: that ticket in the same effort/)
     assert.match(top.stdout, /wf chart <repo\/effort> --title "…" \[--destination "…" \[--active\]\] \[--serial\] \[--json\]/)
