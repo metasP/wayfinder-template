@@ -72,8 +72,9 @@ export function requiredFields(kind, status) {
 export const TICKET_TRANSITIONS = deepFreeze([
   { verb: "new", from: null, to: "open" },
   { verb: "claim", from: ["open"], to: "claimed" },
+  { verb: "claim", flag: "--take-over", from: ["claimed", "waiting"], to: "claimed" },
   { verb: "release", from: ["claimed", "waiting"], to: "open" },
-  { verb: "wait", from: ["open", "claimed"], to: "waiting" },
+  { verb: "wait", from: ["open", "claimed", "waiting"], to: "waiting" },
   { verb: "resolve", from: ["claimed", "waiting"], to: "resolved" },
   { verb: "resolve", flag: "--out-of-scope", from: ["open", "claimed"], to: "resolved" },
 ])

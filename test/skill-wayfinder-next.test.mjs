@@ -230,6 +230,14 @@ describe("wayfinder-next skill", () => {
       assert.match(sentence, /\bnever\b/i, `the skill still tells a session to create a ticket file: ${sentence}`)
   })
 
+  test("an empty frontier checks the PRs that waiting tickets wait on, and offers to resolve the merged ones here", () => {
+    assert.match(SKILL, /### Waiting on a PR → check it merged/)
+    assert.match(SKILL, /Any `waiting` line first goes through \[Waiting on a PR\]\(#waiting-on-a-pr--check-it-merged\)/)
+    assert.match(SKILL, /node __VAULT__\/_tools\/wf\.mjs show <ref> --json/)
+    assert.match(SKILL, /node __VAULT__\/_tools\/wf\.mjs resolve <ref> --answer-file <file> --gist "…"/)
+    assert.match(SKILL, /\*\*Resolve here\*\* · \*\*Leave it\*\*/)
+  })
+
   test("the chip prompt template has no fog-specific line", () => {
     const [start, end] = [SKILL.indexOf("## Chip prompt template"), SKILL.indexOf("## Notes")]
     assert.ok(start >= 0 && end > start, "the chip prompt template section moved")
@@ -291,6 +299,13 @@ describe("wayfinder-next skill", () => {
       { ref: bump.json.data.ref, from: bump.json.data.from, to: bump.json.data.to, runs: bump.json.data.runs },
       { ref: "r/e", from: 1, to: 2, runs: 2 },
     )
+
+    const waiting = makeVault({
+      notes: [map("r/e/map.md"), ticket("r/e/issues/01-one.md", { status: "waiting", status_note: "รอ merge https://github.com/o/r/pull/7" })],
+    })
+    const shown = wf(waiting, ["show", "r/e#01", "--json"])
+    assert.equal(shown.code, 0, shown.stderr)
+    assert.equal(shown.json.data.frontmatter.status_note, "รอ merge https://github.com/o/r/pull/7", "show has no data.frontmatter.status_note")
 
     const refused = wf(vault, ["bump-runs", "r/nowhere", "--json"])
     assert.equal(refused.code, 1)

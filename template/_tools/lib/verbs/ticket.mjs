@@ -16,13 +16,24 @@ const FIX_FROM = {
       : verb === "resolve"
         ? [`wf claim ${t.ref}`, `wf resolve ${t.ref} --out-of-scope --gist "…" (past the destination)`]
         : `wf claim ${t.ref}`,
-  claimed: (t) => `wf release ${t.ref}`,
+  claimed: (t, verb) => releaseOrTakeOver(t, verb),
   waiting: (t, verb) =>
     verb === "claim"
-      ? [`wf resolve ${t.ref} --gist "…" (a waiting ticket resolves as it is — no release, no claim)`, `wf release ${t.ref} (to give it up instead)`]
+      ? [
+          `wf resolve ${t.ref} --gist "…" (a waiting ticket resolves as it is — no release, no claim)`,
+          `wf claim ${t.ref} --take-over (to work on it yourself)`,
+          `wf release ${t.ref} (to give it up instead)`,
+        ]
       : `wf release ${t.ref}`,
   resolved: (t) => `wf new ${t.effortKey} --type ${t.type ?? "<type>"} --title <title> (a resolved ticket stays resolved; open a follow-up)`,
 }
+
+// A held ticket: a claim takes it over in one commit (its holder may be an archived session); any
+// other verb hands it back first.
+const releaseOrTakeOver = (t, verb) =>
+  verb === "claim"
+    ? [`wf claim ${t.ref} --take-over (take it from ${t.claimedBy ?? "nobody"})`, `wf release ${t.ref}`]
+    : `wf release ${t.ref}`
 
 const describe = (t) => {
   if (t.status === "claimed") return `claimed by ${t.claimedBy ?? "nobody"}`

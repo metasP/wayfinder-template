@@ -59,11 +59,19 @@ const refused = (vault, args, invariant, fix) => {
 
 describe("wf claim refuses", () => {
   test("a ticket that is already claimed", () => {
-    refused(oneTicket({ status: "claimed", claimed_by: "bob" }), ["claim", "r/e#01", "--by", "alice"], /r\/e#01 is claimed by bob — claim needs a ticket that is open/, "wf release r/e#01")
+    refused(oneTicket({ status: "claimed", claimed_by: "bob" }), ["claim", "r/e#01", "--by", "alice"], /r\/e#01 is claimed by bob — claim needs a ticket that is open/, "wf claim r/e#01 --take-over (take it from bob)")
+    const r = run(oneTicket({ status: "claimed", claimed_by: "bob" }), ["claim", "r/e#01", "--by", "alice"])
+    assert.match(r.stderr, /^  or: wf release r\/e#01$/m)
   })
 
   test("a waiting ticket", () => {
     refused(oneTicket({ status: "waiting", status_note: "vendor reply" }), ["claim", "r/e#01", "--by", "a"], /r\/e#01 is waiting \(vendor reply\)/, 'wf resolve r/e#01 --gist "…" (a waiting ticket resolves as it is — no release, no claim)')
+    const r = run(oneTicket({ status: "waiting", status_note: "vendor reply" }), ["claim", "r/e#01", "--by", "a"])
+    assert.match(r.stderr, /^  or: wf claim r\/e#01 --take-over \(to work on it yourself\)$/m)
+  })
+
+  test("--take-over on an open ticket: a plain claim does it", () => {
+    refused(oneTicket(), ["claim", "r/e#01", "--by", "a", "--take-over"], /r\/e#01 is open — claim --take-over needs a ticket that is claimed or waiting/, "wf claim r/e#01")
   })
 
   test("a resolved ticket", () => {
@@ -245,9 +253,41 @@ describe("wf wait", () => {
     assert.doesNotMatch(frontmatterOf(vault, "r/e/issues/01-a.md"), /wait_until/)
   })
 
-  test("refuses a ticket already waiting, or resolved", () => {
-    refused(oneTicket({ status: "waiting", status_note: "x" }), ["wait", "r/e#01", "--note", "n"], /r\/e#01 is waiting \(x\) — wait needs a ticket that is open or claimed/, "wf release r/e#01")
+  test("refuses a resolved ticket", () => {
     refused(oneTicket({ status: "resolved" }), ["wait", "r/e#01", "--note", "n"], /r\/e#01 is resolved/, "wf new r/e --type task --title <title> (a resolved ticket stays resolved; open a follow-up)")
+  })
+
+  test("on a waiting ticket it re-notes: the note changes, status_since and the holder stay", () => {
+    const vault = oneTicket({ status: "waiting", claimed_by: "bob", status_note: "รอ Tong รัน ship", status_since: "2020-01-02", wait_until: "2099-01-01" })
+    const r = run(vault, ["wait", "r/e#01", "--note", "รอ merge https://github.com/o/r/pull/7", "--by", "bob"])
+    assert.equal(r.code, 0, r.stderr)
+    assert.match(r.stdout, /r\/e#01 is waiting: รอ merge https:\/\/github\.com\/o\/r\/pull\/7 \(was: รอ Tong รัน ship\)/)
+    const fm = frontmatterOf(vault, "r/e/issues/01-a.md")
+    assert.match(fm, /^status: "?waiting"?$/m)
+    assert.match(fm, /^status_note: "?รอ merge https:\/\/github\.com\/o\/r\/pull\/7"?$/m)
+    assert.match(fm, /^status_since: "?2020-01-02"?$/m, "the wait began when it began")
+    assert.match(fm, /^wait_until: "?2099-01-01"?$/m, "no --until keeps the date")
+    assert.match(fm, /^claimed_by: "?bob"?$/m)
+    assert.match(git(vault, "log", "-1", "--format=%s"), /^wf\(wait\): r\/e#01/)
+  })
+
+  test("a re-note with --until replaces the date; the same note and date write nothing", () => {
+    const vault = oneTicket({ status: "waiting", status_note: "x", wait_until: "2099-01-01" })
+    assert.equal(run(vault, ["wait", "r/e#01", "--note", "x", "--until", "2099-02-02"]).code, 0)
+    assert.match(frontmatterOf(vault, "r/e/issues/01-a.md"), /^wait_until: "?2099-02-02"?$/m)
+    const head = git(vault, "rev-parse", "HEAD")
+    const same = run(vault, ["wait", "r/e#01", "--note", "x"])
+    assert.equal(same.code, 0, same.stderr)
+    assert.match(same.stdout, /r\/e#01 already waits on: x/)
+    assert.equal(git(vault, "rev-parse", "HEAD"), head, "no commit")
+  })
+
+  test("re-noting another holder's waiting ticket needs --force", () => {
+    const waiting = { status: "waiting", claimed_by: "bob", status_note: "x" }
+    refused(oneTicket(waiting), ["wait", "r/e#01", "--note", "n", "--by", "alice"], /r\/e#01 is held by bob and you are alice — wait acts only on a claim you hold/, 'wf wait r/e#01 --note "…" --force (take it from bob)')
+    const vault = oneTicket(waiting)
+    assert.equal(run(vault, ["wait", "r/e#01", "--note", "n", "--by", "alice", "--force"]).code, 0)
+    assert.match(frontmatterOf(vault, "r/e/issues/01-a.md"), /^status_note: "?n"?$/m)
   })
 
   const usage = [
@@ -264,6 +304,34 @@ describe("wf wait", () => {
       assert.match(r.stderr, message)
       assert.match(frontmatterOf(vault, "r/e/issues/01-a.md"), /^status: "open"$/m)
     })
+})
+
+describe("wf claim --take-over", () => {
+  for (const from of ["claimed", "waiting"])
+    test(`${from} → claimed by the caller in one commit, the wait cleared`, () => {
+      const vault = oneTicket({ status: from, claimed_by: "gone-session", status_since: "2020-01-02", ...(from === "waiting" ? { status_note: "รอ merge", wait_until: "2099-01-01" } : {}) })
+      const head = git(vault, "rev-parse", "HEAD")
+      const { r, day } = onOneDay((day) => ({ r: run(vault, ["claim", "r/e#01", "--take-over", "--by", "alice", "--json"]), day }))
+      assert.equal(r.code, 0, r.stderr)
+      assert.deepEqual(r.json.data.previous, { status: from, claimed_by: "gone-session", status_note: from === "waiting" ? "รอ merge" : null })
+      const fm = frontmatterOf(vault, "r/e/issues/01-a.md")
+      assert.match(fm, /^status: claimed$/m)
+      assert.match(fm, new RegExp(`^status_since: ${day}$`, "m"))
+      assert.match(fm, /^claimed_by: alice$/m)
+      assert.doesNotMatch(fm, /status_note|wait_until/)
+      assert.equal(git(vault, "rev-list", "--count", `${head}..HEAD`), "1", "one commit")
+      assert.match(git(vault, "log", "-1", "--format=%s"), /^wf\(claim\): r\/e#01/)
+    })
+
+  test("says whose ticket it took", () => {
+    const r = run(oneTicket({ status: "waiting", claimed_by: "bob", status_note: "x" }), ["claim", "r/e#01", "--take-over", "--by", "alice"])
+    assert.equal(r.code, 0, r.stderr)
+    assert.match(r.stdout, /took over r\/e#01 from bob \(was waiting\) as alice/)
+  })
+
+  test("still refuses a map that isn't active", () => {
+    refused(oneTicket({ status: "waiting", claimed_by: "bob", status_note: "x" }, { status: "paused", status_note: "p" }), ["claim", "r/e#01", "--take-over", "--by", "a"], /map r\/e is paused, not active/, "wf map-status r/e active")
+  })
 })
 
 describe("claim commit trailers", () => {

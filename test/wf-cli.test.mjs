@@ -42,12 +42,29 @@ describe("usage errors exit 2", () => {
     assert.deepEqual(r.json, { ok: false, data: null, error: { code: 2, message: "unknown flag --bogus", details: [] } })
   })
 
+  test("an error is the first line, and a long one is repeated as the last line", () => {
+    const long = wf(smallVault(), ["fly"])
+    const lines = long.stderr.trimEnd().split("\n")
+    assert.equal(lines[0], 'wf: unknown verb "fly"')
+    assert.equal(lines.at(-1), 'wf: exit 2 — unknown verb "fly"')
+    const short = wf(smallVault(), ["frontier", "--nope"])
+    assert.equal(short.stderr, "wf: unknown flag --nope\n", "a one-line error is said once")
+  })
+
+  test("a verb that ran but exits non-zero says why on stderr, before its report", () => {
+    const vault = makeVault({ notes: [map("r/e/map.md"), ticket("r/e/issues/01-a.md", { status: "doing" })] })
+    const r = wf(vault, ["lint"])
+    assert.equal(r.code, 1)
+    assert.match(r.stderr, /^wf: lint found \d+ errors?$/m)
+    assert.ok(r.stdout.length > 0)
+  })
+
   test("--help prints the usage and exits 0", () => {
     const top = wf(smallVault(), ["--help"])
     assert.equal(top.code, 0)
     assert.match(top.stdout, /wf frontier \[--repo R\] \[--from repo\/effort\] \[--effort repo\/effort\] \[--json\]/)
     assert.match(top.stdout, /wf lint \[repo\/effort…\] \[--rule <rule>\] \[--fix\] \[--json\]/)
-    assert.match(top.stdout, /wf claim <ref> \[--by name\] \[--force\] \[--json\]/)
+    assert.match(top.stdout, /wf claim <ref> \[--by name\] \[--force\] \[--take-over\] \[--json\]/)
     assert.match(top.stdout, /wf release <ref> \[--by name\] \[--force\] \[--json\]/)
     assert.match(top.stdout, /wf wait <ref> --note "…" \[--until YYYY-MM-DD\] \[--by name\] \[--force\] \[--json\]/)
     assert.match(top.stdout, /wf new <repo\/effort> --type research\|prototype\|grilling\|task\|R\|P\|G\|T --title "…" \[--question "…" \| stdin\] \[--blocker ref\]… \[--target-repo R\] \[--touches glob\]… \[--card url\] \[--json\]/)
