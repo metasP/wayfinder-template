@@ -75,17 +75,30 @@ export const noMap = (effortKey, why) =>
 
 const SESSION_ID_CHARS = 8
 
+/** `session:<first 8 chars>` of the Claude Code session id, or null when the variable isn't set. */
+function sessionName() {
+  const session = process.env.CLAUDE_CODE_SESSION_ID?.trim()
+  return session ? `session:${session.slice(0, SESSION_ID_CHARS)}` : null
+}
+
 /**
- * Who is calling (spec *`claimed_by` value*): `--by`, else the branch of a linked worktree the caller
- * runs in, else the Claude Code session id; null when none applies. A main checkout's branch names no
- * session, so it is never used.
+ * Who is calling (spec *`claimed_by` value*): `--by`, else the Claude Code session id, else the branch of a
+ * linked worktree the caller runs in; null when none applies. The session id comes first because it lasts the
+ * whole session, while a branch gets renamed or re-cut from `origin/<target>` mid-ticket. A main checkout's
+ * branch names no session, so it is never used.
  */
 export function callerName(by) {
   if (by !== undefined) return by
-  const branch = linkedWorktreeBranch(process.cwd())
-  if (branch) return branch
-  const session = process.env.CLAUDE_CODE_SESSION_ID?.trim()
-  return session ? `session:${session.slice(0, SESSION_ID_CHARS)}` : null
+  return sessionName() ?? linkedWorktreeBranch(process.cwd())
+}
+
+/**
+ * Every name the caller answers to: `--by` alone when given, else the session id and the linked worktree's
+ * branch — a claim stamped with the branch (before the session id came first) still belongs to its session.
+ */
+function callerNames(by) {
+  if (by !== undefined) return [by]
+  return [sessionName(), linkedWorktreeBranch(process.cwd())].filter((name) => name !== null)
 }
 
 /** Who is claiming: `callerName`, or exit 2 when it can't tell. */
@@ -97,14 +110,14 @@ export function claimant(by) {
 
 /**
  * Refuse `verb` on a ticket another session holds (Q13): its `claimed_by` names someone other than the
- * caller (`--by`, or `callerName`'s fallbacks). `--force` takes it anyway; an unclaimed ticket, or one
+ * caller (`--by`, or any of `callerNames`). `--force` takes it anyway; an unclaimed ticket, or one
  * `wf migrate` marked as claimed before `wf`, is anyone's.
  */
 export function assertHolder(t, verb, { by, force }) {
   const holder = t.claimedBy
   if (force || !holder || holder === UNKNOWN_CLAIMANT) return
+  if (callerNames(by).includes(holder)) return
   const caller = callerName(by)
-  if (caller === holder) return
   const who = caller === null ? "wf can't tell who you are" : `you are ${caller}`
   const retry = verb === "wait" ? `wf wait ${t.ref} --note "…"` : `wf ${verb} ${t.ref}`
   throw invariantError(`${t.ref} is held by ${holder} and ${who} — ${verb} acts only on a claim you hold`, {

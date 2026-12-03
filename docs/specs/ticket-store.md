@@ -182,7 +182,7 @@ The work is five modules. The first three are new; the last two are existing mod
        blockers resolved to refs. A bare `[[NN-slug]]` resolves within the ticket's own effort only. A full
        `[[repo/effort/issues/NN-slug]]` is absolute. Anything else becomes `null`, which counts as blocking.
      - **Queries:** `openBlockers`, `isBlocked`, `frontier(index, { repo?, from? })`, `pickOrder(index,
-       tickets, rules, { from? })`, `staleClaims`, `staleMaps`, `overdueWaits`, `unblocks` (counted from real
+       tickets, rules, { from? })`, `staleClaims`, `staleMaps`, `overdueWaits`, `staleWaits`, `unblocks` (counted from real
        `blockers` edges), and the map `blocked_by` states the Efforts page shows (cleared, dead, dangling,
        waiting).
      - **Lint:** `lint(index, { today, config })` returns `Finding[]`, where each finding is `{ severity:
@@ -264,12 +264,14 @@ Rules:
 `wf claim` stamps the first of these that applies:
 
 1. `--by <name>` when given.
-2. **The git branch of the caller's working directory, when that directory is a linked git worktree.** A linked
-   worktree is one whose git dir differs from its common dir. Claude Code and `/wayfinder-next` chips run each
-   session in its own worktree on a unique branch, and that branch is the name the owner sees in the session
-   list. A main checkout's branch (`main`, `develop`) is not unique per session, so it is never used.
-3. `session:<first 8 chars of CLAUDE_CODE_SESSION_ID>`, when the variable is set. Claude Code exposes it to every
-   Bash command, and hooks receive the same id as `session_id`.
+2. `session:<first 8 chars of CLAUDE_CODE_SESSION_ID>`, when the variable is set. Claude Code exposes it to every
+   Bash command, and hooks receive the same id as `session_id`. It lasts the whole session, so it comes before
+   the branch: a ticket session renames its branch or re-cuts it from `origin/<target>` mid-ticket (a push hook
+   that refuses `claude/*`, the ticket card's step 2), and a branch-stamped claim then needed `--force` on
+   every `wait`.
+3. **The git branch of the caller's working directory, when that directory is a linked git worktree.** A linked
+   worktree is one whose git dir differs from its common dir. A main checkout's branch (`main`, `develop`) is
+   not unique per session, so it is never used.
 4. Otherwise exit 2: "cannot tell who is claiming — pass `--by`".
 
 ### Claim commit trailers
@@ -314,7 +316,7 @@ Ticket transitions (Q24):
 | `new <repo/effort> --type research\|prototype\|grilling\|task\|R\|P\|G\|T --title "…" [--question "…" \| stdin] [--blocker ref]… [--target-repo R]` | — → `open` | Map exists and is not `done` / `dropped`. NN = highest + 1, reserved under the lock with an exclusive create. Writes the `## Question` / `## Answer` skeleton. Blockers must resolve and must not form a cycle. |
 | `claim <ref> [--by name] [--force]` | `open` → `claimed` | Re-read under the lock. Not blocked; map `active`. On a `serial` map, no other ticket of it `claimed` (`--force` skips this). Stamps `claimed_by`. |
 | `claim <ref> --take-over [--by name]` | `claimed`/`waiting` → `claimed` | Takes a ticket someone else holds (an archived session) in one commit: stamps `claimed_by` with the caller, clears `status_note` and `wait_until`. Same map and blocker checks as `claim`; the serial check applies to a `waiting` ticket. |
-| `release <ref>` | `claimed`/`waiting` → `open` | Clears `claimed_by`, `status_note`, `wait_until`. Refuses a `claimed_by` other than the caller (found as for `claim`) unless `--force`; a ticket `wf migrate` marked `unknown (before wf)` is anyone's. |
+| `release <ref>` | `claimed`/`waiting` → `open` | Clears `claimed_by`, `status_note`, `wait_until`. Refuses a `claimed_by` other than the caller unless `--force` — the caller answers to `--by` alone when given, else to both its session id and its linked worktree's branch, so a claim stamped either way stays theirs; a ticket `wf migrate` marked `unknown (before wf)` is anyone's. |
 | `wait <ref> --note "…" [--until YYYY-MM-DD]` | `open`/`claimed`/`waiting` → `waiting` | Note required. Refuses a `claimed_by` other than the caller unless `--force`. On a `waiting` ticket it re-notes: replaces `status_note`, keeps `status_since`, changes `wait_until` only when `--until` is given; the same note and date write nothing. |
 | `resolve <ref> [--gist "…"] [--answer-file <file>]` | `claimed`/`waiting` → `resolved` | `## Answer` non-empty and not the placeholder. Appends `- [[NN-slug]]: <gist>` to *Decisions so far* (no `--gist`: the answer's first line of text, without a list bullet, heading marks or leading bold), re-reading the map under the lock. `--answer-file` first replaces the ticket's `## Answer` in the main checkout with the file's (its `## Answer` section when it has one, else all of it), in the same commit — how a session in a vault worktree resolves. A gist that starts with `--` is passed as `--gist="--…"` or `--gist -- "--…"`. |
 | `resolve <ref> --out-of-scope --gist "…"` | `open`/`claimed` → `resolved` | Appends to `## Out of scope` instead. |
@@ -440,6 +442,8 @@ What every write verb does, in order:
 
 - Stale claim (`claim_stale_days`).
 - Overdue `wait_until`.
+- `waiting` with no `wait_until` for more than `stale_days` (`stale-wait`) — an undated wait (a PR nobody
+  merges) otherwise never surfaces while its feature branch falls behind base. Fix: date it with `wait --until`.
 - Active map idle for more than `stale_days`, unless every pending ticket is `waiting`.
 - Map `paused` for more than `paused_stale_days`.
 - "Lying" map status: `paused`, `dropped` or `done`, but tickets moved after `status_since`.
