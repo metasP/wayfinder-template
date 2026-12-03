@@ -239,6 +239,55 @@ describe("unmerged-branch with an origin", () => {
     assert.equal(f.fix, prFix(s, s.repo, false))
   })
 
+  // ship-path-hygiene#16 (merx): the main checkout is on develop, origin/main is ahead of it with commits of its
+  // own (staging image bumps), and a ticket that wrote no code still left a branch cut from origin/main.
+  const setupOnDevelop = () => {
+    const s = setupWithOrigin()
+    git(s.repo, "switch", "-q", "-c", "develop")
+    git(s.repo, "push", "-q", "origin", "develop")
+    git(s.worktree, "reset", "-q", "--hard", s.main)
+    write(s.worktree, "image.txt", "bump\n")
+    git(s.worktree, "add", "image.txt")
+    git(s.worktree, "commit", "-qm", "image bump")
+    git(s.worktree, "push", "-q", "origin", `e-01:${s.main}`)
+    git(s.repo, "fetch", "-q", "origin")
+    return s
+  }
+
+  test("a branch with no commits of its own — all on origin/main, which develop lacks — is not unmerged", () => {
+    const s = setupOnDevelop()
+    claimAndResolve(s)
+    assert.deepEqual(unmergedOf(s.run(["lint", "--json"], s.repo)), [])
+    const r = s.run(["map-status", "r/e", "done"], s.repo)
+    assert.equal(r.code, 0, r.stderr)
+  })
+
+  test("a commit of its own on top of origin/main still warns, against origin/develop", () => {
+    const s = setupOnDevelop()
+    write(s.worktree, "fix.txt", "fix\n")
+    git(s.worktree, "add", "fix.txt")
+    git(s.worktree, "commit", "-qm", "fix")
+    claimAndResolve(s)
+    const [f] = unmergedOf(s.run(["lint", "--json"], s.repo))
+    assert.match(f.message, /on branch e-01, not merged into origin\/develop/)
+  })
+
+  test("a branch whose commits are all on the effort's origin/feat/<effort> is not unmerged", () => {
+    const s = setupWithOrigin()
+    git(s.worktree, "push", "-q", "origin", "e-01:feat/e")
+    git(s.repo, "fetch", "-q", "origin")
+    claimAndResolve(s)
+    assert.deepEqual(unmergedOf(s.run(["lint", "--json"], s.repo)), [])
+  })
+
+  test("another effort's feat branch does not count", () => {
+    const s = setupWithOrigin()
+    git(s.worktree, "push", "-q", "origin", "e-01:feat/other")
+    git(s.repo, "fetch", "-q", "origin")
+    claimAndResolve(s)
+    assert.equal(unmergedOf(s.run(["lint", "--json"], s.repo)).length, 1)
+  })
+
   test("wf map-status done refuses while only local main has the branch", () => {
     const s = setupWithOrigin()
     claimAndResolve(s)
