@@ -107,3 +107,35 @@ describe("planRounds", () => {
     assert.deepEqual(roundsOf(tickets, { isSerial, inFlight: [t(9, { touches: ["z"] })] }), [2, 3, 1])
   })
 })
+
+describe("planRounds: why a ticket waits (ship-path-hygiene#18)", () => {
+  const why = (plan, ref) => plan.get(ref).collisions
+
+  test("each collision names the ticket and the reason: shared files, a missing touches:, a serial map", () => {
+    const tickets = [
+      t(1, { touches: ["src/**"] }),
+      t(2, { touches: ["src/a.mjs"] }),
+      t(3),
+      t(4, { touches: ["docs/x.md"], repo: "x", effortKey: "x/e" }),
+      t(5, { touches: ["other.md"], repo: "x", effortKey: "x/e" }),
+    ]
+    const plan = planRounds(tickets, { isSerial: (key) => key === "x/e" })
+    assert.deepEqual(why(plan, "r/e#01"), [])
+    assert.deepEqual(why(plan, "r/e#02"), [{ ref: "r/e#01", reason: "src/a.mjs overlaps src/**" }])
+    assert.deepEqual(why(plan, "r/e#03"), [
+      { ref: "r/e#01", reason: "r/e#03 has no touches:" },
+      { ref: "r/e#02", reason: "r/e#03 has no touches:" },
+    ])
+    assert.deepEqual(why(plan, "r/e#05"), [{ ref: "r/e#04", reason: "serial map" }])
+    assert.deepEqual(plan.get("r/e#03").collidesWith, ["r/e#01", "r/e#02"], "collidesWith lists the same refs")
+  })
+
+  test("a claimed ticket without touches: holds the repo, and the reason says so; the same file reads 'both touch'", () => {
+    const plan = planRounds([t(1, { touches: ["a.md"] }), t(2)], { inFlight: [t(9), t(8, { touches: ["a.md"] })] })
+    assert.deepEqual(why(plan, "r/e#01"), [
+      { ref: "r/e#09", reason: "r/e#09 has no touches:" },
+      { ref: "r/e#08", reason: "both touch a.md" },
+    ])
+    assert.deepEqual(why(plan, "r/e#02")[0], { ref: "r/e#09", reason: "neither has touches:" })
+  })
+})

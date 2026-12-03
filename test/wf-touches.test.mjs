@@ -78,3 +78,52 @@ describe("wf touches", () => {
     assert.equal(r.code, 0, r.stdout + r.stderr)
   })
 })
+
+describe("wf touches --add (ship-path-hygiene#18)", () => {
+  const base = () => vaultWith([ticket("r/e/issues/01-a.md", { touches: ["a.md"] }), ticket("r/e/issues/02-b.md")])
+
+  test("adds globs to the list instead of replacing it; a glob already there is not doubled", () => {
+    const vault = base()
+    const r = run(vault, ["touches", "r/e#01", "--add", "docs/**", "a.md", "--json"])
+    assert.equal(r.code, 0, r.stderr)
+    assert.deepEqual(r.json.data.touches, ["a.md", "docs/**"])
+    assert.match(frontmatterOf(vault, "r/e/issues/01-a.md"), /^touches:\n {2}- a\.md\n {2}- docs\/\*\*\n/m)
+    assert.match(run(vault, ["touches", "r/e#01", "--add", "a.md"]).stdout, /nothing to write/)
+  })
+
+  test("on a ticket without touches: it starts the list", () => {
+    const vault = base()
+    const r = run(vault, ["touches", "r/e#02", "--add", "b.md", "--json"])
+    assert.equal(r.code, 0, r.stderr)
+    assert.deepEqual(r.json.data.touches, ["b.md"])
+  })
+
+  test("--add needs globs and takes no --none or --clear", () => {
+    const vault = base()
+    for (const args of [["r/e#01", "--add"], ["r/e#01", "--add", "--none"], ["r/e#01", "--add", "--clear"], ["r/e#01", "--add", "x.md", "--none"]]) {
+      const r = run(vault, ["touches", ...args])
+      assert.equal(r.code, 2, `${args.join(" ")}: ${r.stderr}`)
+    }
+  })
+})
+
+describe("missing-touches through the CLI (ship-path-hygiene#18)", () => {
+  test("claiming a task without touches: warns with the wf touches fix; setting them clears it", () => {
+    const vault = vaultWith([ticket("r/e/issues/01-a.md")])
+    const claim = run(vault, ["claim", "r/e#01", "--by", "s", "--json"])
+    assert.equal(claim.code, 0, claim.stderr)
+    assert.ok(claim.json.data.lint.some((f) => f.rule === "missing-touches" && f.ref === "r/e#01"), JSON.stringify(claim.json.data.lint))
+    const set = run(vault, ["touches", "r/e#01", "a.md", "--json"])
+    assert.equal(set.code, 0, set.stderr)
+    assert.ok(!set.json.data.lint.some((f) => f.rule === "missing-touches"), JSON.stringify(set.json.data.lint))
+  })
+
+  test("frontier says why a ticket waits for a later round", () => {
+    const vault = vaultWith([ticket("r/e/issues/01-a.md"), ticket("r/e/issues/02-b.md", { touches: ["b.md"] })])
+    const r = run(vault, ["frontier"])
+    assert.equal(r.code, 0, r.stderr)
+    assert.match(r.stdout, /r\/e#02 .*\(after r\/e#01: r\/e#01 has no touches:\)/)
+    const row = run(vault, ["frontier", "--json"]).json.data.tickets[1]
+    assert.deepEqual(row.collisions, [{ ref: "r/e#01", reason: "r/e#01 has no touches:" }])
+  })
+})

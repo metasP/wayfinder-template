@@ -332,7 +332,9 @@ Other verbs:
   status. It refuses a map already in that state.
 - `frontier [--repo R] [--from repo/effort] [--json]` returns open, unblocked tickets on active maps, ordered by
   the Picks rules. `--repo` matches the home repo or `target_repo`. `--from` gives `same_effort` its context: it sorts, it never filters.
-  Each row carries its map's `serial`.
+  Each row carries its map's `serial`, its `round`, and for a later round `collides_with` (the refs ahead of it
+  that it collides with) and `collisions` (`{ ref, reason }`: the overlapping entries, which ticket has no
+  `touches:`, or `serial map`); the text line of a later round says `(after <ref>: <reason>)`.
 - `lint [repo/effort…] [--rule <rule>] [--json] [--fix]` prints findings for the whole vault or the named efforts.
   `--fix` only regenerates derived blocks; it never changes state. The text report (and `doctor`'s) folds a rule
   with 5 or more warnings into one line that names `wf lint --rule <rule>`, and prints errors last, so a
@@ -463,6 +465,10 @@ What every write verb does, in order:
   or squash, which later tickets mistake for pending work. Only the post-write lint of `resolve` and of
   `map-status … done` adds it, since it asks the host (`gh pr list`); no `gh`, or a host it can't reach, adds no
   finding (`_tools/lib/stale-prs.mjs`).
+- An `open` or `claimed` ticket of a type that writes files (`task`, `prototype`) with no `touches:` key
+  (`missing-touches`, ship-path-hygiene#18): `wf frontier` gives it its whole repo, so every ticket of that repo
+  waits behind it. The fix is `wf touches <ref> <glob>…`, or `--none` for a ticket that writes only its answer.
+  No finding for `touches: []`, a `research` or `grilling` ticket, or any other status.
 - An asset with `superseded_by:` that a live note still links (`superseded-asset-linked`) — live: a map outside its
   `## Decisions so far`/`## Retro`, an unresolved ticket, an asset not itself superseded; the successor is exempt.
 

@@ -101,6 +101,7 @@ describe("wf frontier", () => {
             touches: null,
             round: 1,
             collides_with: [],
+            collisions: [],
           },
         ],
       },
@@ -125,7 +126,7 @@ describe("wf frontier", () => {
         "  r/e#01  research  First",
         "  r/e#12  task      Second  → lib",
         "round 2",
-        "  r/e#13  task      Third  → lib  (after r/e#12)",
+        "  r/e#13  task      Third  → lib  (after r/e#12: r/e#12 has no touches:)",
         "",
       ].join("\n"),
     )

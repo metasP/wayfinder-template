@@ -97,7 +97,7 @@ describe("wf lint", () => {
     const vault = makeVault({
       notes: [
         { ...map("r/e/map.md"), body: ticketsBlock("- [[01-a]] · task · open · 01-a") },
-        ticket("r/e/issues/01-a.md"),
+        ticket("r/e/issues/01-a.md", { touches: ["a.md"] }),
         ticket("r/e/issues/A-wizard.md", { status: "resolved" }),
       ],
     })
@@ -133,14 +133,14 @@ describe("wf lint", () => {
   })
 
   test("a vault with only warnings exits 0; a clean vault says so", () => {
-    const warnOnly = makeVault({ notes: [map("r/e/map.md"), ticket("r/e/issues/01-a.md")] })
+    const warnOnly = makeVault({ notes: [map("r/e/map.md"), ticket("r/e/issues/01-a.md", { touches: ["a.md"] })] })
     const w = wf(warnOnly, ["lint"])
     assert.equal(w.code, 0)
     assert.match(w.stdout, /^warn {2}tickets-block-drift {2}r\/e {2}no generated ## Tickets block$/m)
     assert.match(w.stdout, /0 errors, 1 warning\n$/)
 
     const clean = makeVault({
-      notes: [{ ...map("r/e/map.md"), body: ticketsBlock("- [[01-a]] · task · open · 01-a") }, ticket("r/e/issues/01-a.md")],
+      notes: [{ ...map("r/e/map.md"), body: ticketsBlock("- [[01-a]] · task · open · 01-a") }, ticket("r/e/issues/01-a.md", { touches: ["a.md"] })],
     })
     const c = wf(clean, ["lint"])
     assert.equal(c.code, 0, c.stdout)

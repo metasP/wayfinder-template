@@ -124,13 +124,13 @@ Always pass `--effort` with this map: without it (or with `--from` alone, which 
 `wf` has already dealt the rows into **rounds** — don't judge collisions yourself. Each row carries `round`, `touches` and `collides_with`:
 
 - **`round: 1`** — can start now: its `touches:` overlap no other round-1 row and no ticket that is `claimed` right now.
-- **`round` 2, 3, …** — waits for a round before it; `collides_with` names the claimed tickets and the higher-ranked rows it overlaps.
+- **`round` 2, 3, …** — waits for a round before it; `collides_with` names the claimed tickets and the higher-ranked rows it overlaps, and `collisions` gives each one with its `reason` — the overlapping entries (`both touch a.md`, `src/** overlaps src/a.mjs`), a ticket with no `touches:` (`r/e#02 has no touches:`, `neither has touches:`), or `serial map`. Quote the reason when you report a held-back row.
 
 Two tickets collide when they share a repo (`target_repo` when set, else the home `repo`) and their `touches:` overlap — a directory covers everything under it. A ticket with no `touches:` is a guess `wf` won't make: a `task` or `prototype` takes its whole repo, a `research` or `grilling` ticket writes only its `## Answer` and collides with nothing. A serial map's rows are one per round.
 
 **The batch is the first 3 rows with `round: 1`**, in the order given. **1 is a fine batch.** No round-1 row while the frontier has rows ⇒ every row waits on a claimed ticket: spawn nothing, and report which claimed ticket holds each (its `collides_with`).
 
-**A row held back only because a ticket has no `touches:`** (a task or prototype taking its whole repo) is often a false collision. Don't spawn it anyway — say in the report which ticket lacks `touches:` and that `node __VAULT__/_tools/wf.mjs touches <ref> <glob>…` (the paths it writes) lets the next frontier pair them.
+**A row held back only because a ticket has no `touches:`** (a task or prototype taking its whole repo; its `collisions` reasons all read `… has no touches:`) is often a false collision. Don't spawn it anyway — say in the report which ticket lacks `touches:` and that `node __VAULT__/_tools/wf.mjs touches <ref> <glob>…` (the paths it writes) lets the next frontier pair them.
 
 ⇒ Spawn without asking; [step 7](#workflow) reports the walk so the user can override in one word.
 
@@ -160,6 +160,14 @@ Check **every** requested ticket against the frontier from the call above (run i
 | **no file** | no line for NN | there is no ticket NN — a new ticket comes from [`wf new`](#fog-ticket--wf-new), never from a number typed ahead. Always dropped, never offered under "Spawn all anyway": the session would have no file to open |
 
 When a line contradicts the frontier, the block has drifted: `wf lint --fix <repo/effort>` regenerates it.
+
+**Serial map, more than one chip** (ship-path-hygiene#18) — read the map's `serial` (every frontier row carries it; no row ⇒ the map's frontmatter). A serial map takes one claimed ticket at a time: `wf claim` refuses the second, so every chip after the first needs `claim --force`. When the map is serial and the batch would put **two or more** of its tickets in flight — two or more chips, or one chip while another of its tickets is `claimed` (that row's `collisions` says `serial map`) — ask **once** with `AskUserQuestion` before spawning anything, together with any flag question below:
+
+| `en` | `th` |
+|---|---|
+| **One at a time** — spawn only the first; the rest follow through `after <NN>` (recommended) · **Turn serial off** — run `node __VAULT__/_tools/wf.mjs serial <repo/effort> off`, then spawn all · **Cancel** | **ทีละใบ** — สร้างแค่ใบแรก ใบที่เหลือตามมาด้วย `after <NN>` (recommended) · **ปิด serial** — รัน `node __VAULT__/_tools/wf.mjs serial <repo/effort> off` แล้วสร้างทั้งหมด · **ยกเลิก** |
+
+With no argument this can't fire on its own map — a serial map's frontier rows are one per round — so it is the explicit numbers (which skip the rounds) that need it. Never put `claim --force` in a chip to get around it.
 
 **If every requested ticket is clean → spawn immediately, no question asked.**
 

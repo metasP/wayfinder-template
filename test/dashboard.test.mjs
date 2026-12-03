@@ -264,7 +264,7 @@ describe("lint panel", () => {
   })
 
   test("a clean vault collapses to one line", async () => {
-    const notes = plain([map("r/a/map.md"), ticket("r/a/issues/01-a.md", { title: "A" })])
+    const notes = plain([map("r/a/map.md"), ticket("r/a/issues/01-a.md", { title: "A", touches: ["a.md"] })])
     const idx = core.buildIndex(notes)
     const block = core.renderTicketsBlock(idx, "r/a", "en")
     notes[0] = { ...notes[0], body: ticketsBlock(block) }

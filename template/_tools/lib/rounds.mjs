@@ -2,10 +2,12 @@
 // paths or globs it writes, relative to its repo (`target_repo` when set, else its home repo). Two
 // tickets collide when they share a repo and a path of one overlaps a path of the other; a serial map's
 // tickets always collide with each other. `wf frontier` deals the frontier into rounds: round 1 is
-// what can start now beside the claimed tickets, round 2 what follows, and so on. Pure.
+// what can start now beside the claimed tickets, round 2 what follows, and so on. Pure; the types that
+// write only their answer when `touches:` is missing come from the core, whose `missing-touches` lint
+// names the tickets this has to guess for.
 
-// Types that write only their `## Answer` when `touches:` is missing; any other type takes its repo.
-const ANSWER_ONLY_TYPES = new Set(["research", "grilling"])
+import { ANSWER_ONLY_TYPES } from "./core.mjs"
+
 const WHOLE_REPO = Symbol("whole repo")
 const WILD_RE = /[*?[{]/
 
@@ -117,26 +119,50 @@ const footprintOf = (t) => {
   return ANSWER_ONLY_TYPES.has(t.type) ? [] : WHOLE_REPO
 }
 
-const footprintsOverlap = (fa, fb) => {
-  if (fa === WHOLE_REPO) return fb === WHOLE_REPO || fb.length > 0
-  if (fb === WHOLE_REPO) return fa.length > 0
-  return fa.some((a) => fb.some((b) => globsOverlap(a, b)))
+/**
+ * Whether ticket `t` has no `touches:` and so takes its whole repo by its type's default — the guess
+ * that makes a frontier deal tickets into later rounds than they need (ship-path-hygiene#18).
+ */
+export const takesWholeRepo = (t) => footprintOf(t) === WHOLE_REPO
+
+// Why two footprints overlap, or null when they don't: who has no `touches:`, or the first pair of
+// entries that can name one file.
+const footprintOverlap = (a, b) => {
+  const [fa, fb] = [footprintOf(a), footprintOf(b)]
+  if (fa === WHOLE_REPO && fb === WHOLE_REPO) return "neither has touches:"
+  if (fa === WHOLE_REPO) return fb.length > 0 ? `${a.ref} has no touches:` : null
+  if (fb === WHOLE_REPO) return fa.length > 0 ? `${b.ref} has no touches:` : null
+  for (const x of fa) {
+    const y = fb.find((g) => globsOverlap(x, g))
+    if (y !== undefined) return x === y ? `both touch ${x}` : `${x} overlaps ${y}`
+  }
+  return null
 }
 
 const repoOf = (t) => t.targetRepo ?? t.repo
 
+/**
+ * Why tickets `a` and `b` would write the same files, or null when they wouldn't: `"serial map"`, who
+ * has no `touches:` (`"r/e#02 has no touches:"`, `"neither has touches:"`), or the overlapping entries
+ * (`"both touch src/a.mjs"`, `"src/** overlaps src/a.mjs"`).
+ */
+export function collisionOf(a, b, { isSerial = () => false } = {}) {
+  if (a.effortKey === b.effortKey && isSerial(a.effortKey)) return "serial map"
+  if (repoOf(a) !== repoOf(b)) return null
+  return footprintOverlap(a, b)
+}
+
 /** Whether tickets `a` and `b` would write the same files (or share a serial map). */
-export function collide(a, b, { isSerial = () => false } = {}) {
-  if (a.effortKey === b.effortKey && isSerial(a.effortKey)) return true
-  if (repoOf(a) !== repoOf(b)) return false
-  return footprintsOverlap(footprintOf(a), footprintOf(b))
+export function collide(a, b, options) {
+  return collisionOf(a, b, options) !== null
 }
 
 /**
  * Deal `tickets` (in pick order) into rounds, first fit: each goes in the earliest round where it
  * collides with nothing already there. The `inFlight` tickets (claimed now) sit in round 1.
- * Returns ref → `{ round, collidesWith }`, where `collidesWith` lists what holds it back: the claimed
- * tickets and those ahead of it in pick order that it collides with.
+ * Returns ref → `{ round, collidesWith, collisions }`, where `collidesWith` lists what holds it back —
+ * the claimed tickets and those ahead of it in pick order that it collides with — and `collisions` the
+ * same tickets as `{ ref, reason }`, the reason from `collisionOf`.
  */
 export function planRounds(tickets, { inFlight = [], isSerial } = {}) {
   const rounds = [[...inFlight]]
@@ -147,7 +173,11 @@ export function planRounds(tickets, { inFlight = [], isSerial } = {}) {
     if (index === -1) index = rounds.push([]) - 1
     rounds[index] = [...rounds[index], t]
     const ahead = [...inFlight, ...tickets.slice(0, i)]
-    plan.set(t.ref, { round: index + 1, collidesWith: ahead.filter(hits).map((x) => x.ref) })
+    const collisions = ahead.flatMap((x) => {
+      const reason = collisionOf(t, x, { isSerial })
+      return reason === null ? [] : [{ ref: x.ref, reason }]
+    })
+    plan.set(t.ref, { round: index + 1, collidesWith: collisions.map((c) => c.ref), collisions })
   })
   return plan
 }

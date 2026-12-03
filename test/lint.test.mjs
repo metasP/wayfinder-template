@@ -6,7 +6,10 @@ import * as core from "../template/_tools/lib/core.mjs"
 import { TODAY, map, ticket } from "./fixture.mjs"
 import { noteOf } from "../template/_tools/lib/store.mjs"
 
-const lint = (notes, opts = {}) => core.lint(core.buildIndex(notes), { today: TODAY, ...opts })
+const lintAll = (notes, opts = {}) => core.lint(core.buildIndex(notes), { today: TODAY, ...opts })
+// The fixture's tickets are tasks without `touches:`, so every one would add a `missing-touches` warning;
+// the rules here are read without it, and that rule's own tests use lintAll.
+const lint = (notes, opts = {}) => lintAll(notes, opts).filter((f) => f.rule !== "missing-touches")
 const ofRule = (findings, rule) => findings.filter((f) => f.rule === rule)
 
 // One active map with one open ticket: the smallest vault that is lint clean.
@@ -655,5 +658,36 @@ describe("## Build board rules (warn)", () => {
     assert.deepEqual(rules([body(map("r/e/map.md", done), BOARD(["- [x] [#8](u) ↔ 01 — A", "- [X] [#9](u) ↔ 1"])), resolved]), [])
     assert.deepEqual(rules([body(map("r/e/map.md", done), BOARD(["- **repo**: [#7](u) a · [#8](u) b"])), resolved]), [])
     assert.deepEqual(rules([map("r/e/map.md", done), resolved]), [])
+  })
+})
+
+describe("missing-touches (warn, ship-path-hygiene#18)", () => {
+  const findings = (notes) =>
+    ofRule(lintAll(notes), "missing-touches").map((f) => [f.severity, f.ref, f.fix])
+
+  test("an open or claimed task or prototype without touches: is a warning whose fix is wf touches", () => {
+    const notes = [
+      map("r/e/map.md"),
+      ticket("r/e/issues/01-a.md"),
+      ticket("r/e/issues/02-b.md", { type: "prototype", status: "claimed", claimed_by: "s" }),
+    ]
+    assert.deepEqual(findings(notes), [
+      ["warn", "r/e#01", "wf touches r/e#01 <glob>… (or --none: it writes only its answer)"],
+      ["warn", "r/e#02", "wf touches r/e#02 <glob>… (or --none: it writes only its answer)"],
+    ])
+    assert.match(ofRule(lintAll(notes), "missing-touches")[0].message, /whole repo/)
+  })
+
+  test("touches: set or [] (--none), an answer-only type, or a ticket no longer open is no finding", () => {
+    const notes = [
+      map("r/e/map.md"),
+      ticket("r/e/issues/01-a.md", { touches: ["a.md"] }),
+      ticket("r/e/issues/02-b.md", { touches: [] }),
+      ticket("r/e/issues/03-c.md", { type: "research" }),
+      ticket("r/e/issues/04-d.md", { type: "grilling" }),
+      ticket("r/e/issues/05-e.md", { status: "waiting", status_note: "n" }),
+      ticket("r/e/issues/06-f.md", { status: "resolved" }),
+    ]
+    assert.deepEqual(findings(notes), [])
   })
 })
