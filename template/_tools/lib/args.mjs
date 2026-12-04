@@ -33,7 +33,7 @@ export function parseArgs(argv, spec) {
     }
     const eq = arg.indexOf("=")
     const name = arg.slice(2, eq === -1 ? undefined : eq)
-    if (!Object.prototype.hasOwnProperty.call(known, name)) throw usageError(`unknown flag --${name}`)
+    if (!Object.prototype.hasOwnProperty.call(known, name)) throw unknownFlag(name, known)
     if (known[name] === "boolean") {
       if (eq !== -1) throw usageError(`--${name} takes no value`)
       flags[name] = true
@@ -48,6 +48,17 @@ export function parseArgs(argv, spec) {
     flags[name] = known[name] === "strings" ? [...(flags[name] ?? []), value] : value
   }
   return { flags, positionals }
+}
+
+// An unknown flag. `--blocker repo/effort#01` as one argument (a flag and its value in one shell
+// variable, which zsh never splits) is named as that, with the forms that work.
+const unknownFlag = (name, known) => {
+  const [flag, ...rest] = name.split(/\s+/)
+  if (rest.length && Object.prototype.hasOwnProperty.call(known, flag) && known[flag] !== "boolean")
+    throw usageError(
+      `--${flag} and its value arrived as one argument "--${name}" (a flag and value in one variable: zsh doesn't split it) — pass them apart: --${flag} "${rest.join(" ")}" or --${flag}="${rest.join(" ")}"`,
+    )
+  return usageError(`unknown flag --${name}`)
 }
 
 /** A flag that must be one non-empty line of text, trimmed; `verb` names the verb in the error. */
@@ -150,8 +161,19 @@ export function ticketRefArg(input, { roots, verb }, { home } = {}) {
   return formatRef(id)
 }
 
+// A bare `NN` with no effort to put it in: the forms and an example (as any bad ref gets), plus the
+// tickets it could mean, on maps that aren't closed.
+const shortRefError = (input, nn, { index, verb }) => {
+  const open = (t) => !["done", "dropped"].includes(index.maps.get(t.effortKey)?.status)
+  const could = [...index.tickets.values()].filter((t) => t.nn === nn && open(t)).map((t) => t.ref)
+  const { message } = badTicketRef(input, verb)
+  return usageError(message, { details: could.length ? [`tickets numbered ${String(nn).padStart(2, "0")} on open maps: ${could.join(" · ")}`] : [] })
+}
+
 /** The ticket an argument names (see `ticketRefArg`). It must be in `index`. */
 export function ticketArg(input, ctx, opts) {
+  const short = SHORT_NN_RE.exec(String(input).trim())
+  if (short && !opts?.home) throw shortRefError(input, Number(short[1]), ctx)
   const ref = ticketRefArg(input, ctx, opts)
   const t = ctx.index.tickets.get(ref)
   if (!t) throw usageError(`no ticket ${ref} in the vault`)

@@ -373,10 +373,10 @@ describe("wf resolve refuses", () => {
     refused(claimed("\n## Question\n\nq\n"), ["resolve", "r/e#01", "--gist", "g"], /has no answer/, fix)
   })
 
-  test("no --gist is a usage error (exit 2)", () => {
-    const r = run(claimed(ANSWERED), ["resolve", "r/e#01"])
+  test("no --gist and no answer to take it from is a usage error (exit 2)", () => {
+    const r = run(claimed(PLACEHOLDER), ["resolve", "r/e#01", "--out-of-scope"])
     assert.equal(r.code, 2)
-    assert.match(r.stderr, /resolve needs --gist/)
+    assert.match(r.stderr, /resolve needs --gist "…": r\/e#01 has no answer/)
   })
 })
 

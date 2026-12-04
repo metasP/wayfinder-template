@@ -108,9 +108,12 @@ export function assertHolder(t, verb, { by, force }) {
   const who = caller === null ? "wf can't tell who you are" : `you are ${caller}`
   const retry = verb === "wait" ? `wf wait ${t.ref} --note "…"` : `wf ${verb} ${t.ref}`
   throw invariantError(`${t.ref} is held by ${holder} and ${who} — ${verb} acts only on a claim you hold`, {
-    fix: [`${retry} --force (take it from ${holder})`, ...(caller === null ? [`${retry} --by <name>`] : [])],
+    fix: [`${retry} --by ${shellWord(holder)} (when that is you: the claim was stamped under another name)`, `${retry} --force (take it from ${holder})`],
   })
 }
+
+// A value as one shell word: as is when it is plain, else single-quoted.
+const shellWord = (value) => (/^[\w./:@%+=-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`)
 
 /** Refuse a ticket whose effort has no map, or a map that isn't `active`. */
 export function assertMapActive(index, t) {

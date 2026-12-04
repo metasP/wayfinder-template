@@ -292,7 +292,12 @@ A claim whose `status_since` is older than `claim_stale_days` is reported. `clai
 
 All verbs:
 
-- Accept refs as `repo/effort#NN`, `repo/effort/NN`, a vault path, or a wikilink, and print refs as `repo/effort#NN`.
+- Accept refs as `repo/effort#NN`, `repo/effort/NN`, `repo/effort NN` (two arguments), a vault path, or a wikilink, and print refs as `repo/effort#NN`. A bare `NN` / `#NN` is a
+  ticket only where the effort is known — a blocker (`new --blocker`, `block`); elsewhere it exits 2 with the forms, an example, and the
+  tickets with that number on open maps. `wf help` lists these forms.
+- Check every argument before the lock and every invariant before the first write: a refused call writes and
+  commits nothing. A flag glued to its value in one argument (`"--blocker r/e#01"`, a variable zsh doesn't split)
+  is named as that, with the forms that work.
 - Support `--json`.
 - Exit `0` on success; `1` when an invariant is violated (the message states the invariant and the fixing
   command); `2` on usage or environment errors. A write that fails with `EPERM`/`EACCES` says the vault is
@@ -311,7 +316,7 @@ Ticket transitions (Q24):
 | `claim <ref> --take-over [--by name]` | `claimed`/`waiting` → `claimed` | Takes a ticket someone else holds (an archived session) in one commit: stamps `claimed_by` with the caller, clears `status_note` and `wait_until`. Same map and blocker checks as `claim`; the serial check applies to a `waiting` ticket. |
 | `release <ref>` | `claimed`/`waiting` → `open` | Clears `claimed_by`, `status_note`, `wait_until`. Refuses a `claimed_by` other than the caller (found as for `claim`) unless `--force`; a ticket `wf migrate` marked `unknown (before wf)` is anyone's. |
 | `wait <ref> --note "…" [--until YYYY-MM-DD]` | `open`/`claimed`/`waiting` → `waiting` | Note required. Refuses a `claimed_by` other than the caller unless `--force`. On a `waiting` ticket it re-notes: replaces `status_note`, keeps `status_since`, changes `wait_until` only when `--until` is given; the same note and date write nothing. |
-| `resolve <ref> --gist "…" [--answer-file <file>]` | `claimed`/`waiting` → `resolved` | `## Answer` non-empty and not the placeholder. Appends `- [[NN-slug]]: <gist>` to *Decisions so far*, re-reading the map under the lock. `--answer-file` first replaces the ticket's `## Answer` in the main checkout with the file's (its `## Answer` section when it has one, else all of it), in the same commit — how a session in a vault worktree resolves. A gist that starts with `--` is passed as `--gist="--…"` or `--gist -- "--…"`. |
+| `resolve <ref> [--gist "…"] [--answer-file <file>]` | `claimed`/`waiting` → `resolved` | `## Answer` non-empty and not the placeholder. Appends `- [[NN-slug]]: <gist>` to *Decisions so far* (no `--gist`: the answer's first line of text, without a list bullet, heading marks or leading bold), re-reading the map under the lock. `--answer-file` first replaces the ticket's `## Answer` in the main checkout with the file's (its `## Answer` section when it has one, else all of it), in the same commit — how a session in a vault worktree resolves. A gist that starts with `--` is passed as `--gist="--…"` or `--gist -- "--…"`. |
 | `resolve <ref> --out-of-scope --gist "…"` | `open`/`claimed` → `resolved` | Appends to `## Out of scope` instead. |
 
 An `open` ticket can't be resolved directly unless `--out-of-scope` is given.
@@ -336,8 +341,8 @@ Other verbs:
 - `bump-runs <repo/effort> [--count k]` allocates `runs+1 … runs+k` and prints the range.
 - `serial <repo/effort> on|off` writes `serial: true` on the map (`on`) or removes the key (`off`), in any map
   status. It refuses a map already in that state.
-- `frontier [--repo R] [--from repo/effort] [--json]` returns open, unblocked tickets on active maps, ordered by
-  the Picks rules. `--repo` matches the home repo or `target_repo`. `--from` gives `same_effort` its context: it sorts, it never filters.
+- `frontier [--repo R] [--from repo/effort] [--effort repo/effort] [--json]` returns open, unblocked tickets on active maps, ordered by
+  the Picks rules. `--effort` keeps only that effort's tickets. `--repo` matches the home repo or `target_repo`. `--from` gives `same_effort` its context: it sorts, it never filters.
   Each row carries its map's `serial`, its `round`, and for a later round `collides_with` (the refs ahead of it
   that it collides with) and `collisions` (`{ ref, reason }`: the overlapping entries, which ticket has no
   `touches:`, or `serial map`); the text line of a later round says `(after <ref>: <reason>)`.
