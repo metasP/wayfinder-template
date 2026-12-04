@@ -16,6 +16,13 @@
 // branch named for the ticket, a claim in the main checkout's own branch, a branch since deleted,
 // a Cwd with no git repository left above it, or an `## Answer` that links a pull request (the PR owns
 // the merge — a squash merge never makes the branch an ancestor of main).
+//
+// Nor for a branch with no commits of its own: every commit it has is already on one of the repository's
+// base branches — main's, `main`, `master`, `develop` or the effort's `feat/<effort>` (origin's when there
+// is an origin, else local). A ticket that wrote no code (live-verify, grilling, integrate) still gets a
+// `claude/<effort>-<NN>-*` branch, cut from `origin/main`; measured against `origin/develop` alone it holds
+// main's commits develop lacks (merx's staging image bumps) and looked unmerged, and its fix opens an
+// empty PR (ship-path-hygiene#16).
 import { existsSync, realpathSync } from "node:fs"
 import { dirname } from "node:path"
 import { runGit } from "./git.mjs"
@@ -83,7 +90,7 @@ export const mainCheckoutOf = (dir) => {
 }
 
 // Per-run caches, so a vault with hundreds of claims costs a few git calls per repository, not per claim.
-export const caches = () => ({ mains: new Map(), merged: new Map(), branches: new Map() })
+export const caches = () => ({ mains: new Map(), merged: new Map(), branches: new Map(), bases: new Map() })
 
 export const memo = (map, key, compute) => {
   if (!map.has(key)) map.set(key, compute())
@@ -113,6 +120,24 @@ const ticketBranchRe = (ref) => {
   return m && new RegExp(`(?:^|/)${escapeRe(m[1])}-${m[2]}(?:-[0-9a-f]{4,})?$`)
 }
 
+// The long-lived branches a ticket branch may be cut from or land in, beside main's own.
+const BASE_BRANCHES = ["main", "master", "develop"]
+
+// The base refs that exist — main's target first — from one `for-each-ref` per main checkout and effort.
+const basesOf = (main, effort) => {
+  const prefix = main.remote ? `refs/remotes/${REMOTE}/` : "refs/heads/"
+  const names = [...BASE_BRANCHES, ...(effort ? [`feat/${effort}`] : [])].filter((n) => n !== main.branch)
+  const found = out(main.path, ["for-each-ref", "--format=%(refname)", ...names.map((n) => prefix + n)])
+  return [main.targetRef, ...(found ?? "").split("\n").filter(Boolean)]
+}
+
+// True when some commit of the branch is on none of the bases; a git error counts as true (keep the finding).
+const hasOwnCommits = (main, branch, bases) =>
+  out(main.path, ["rev-list", "--max-count=1", `refs/heads/${branch}`, "--not", ...bases]) !== ""
+
+// `repo/effort#NN` → `effort`, or null.
+const effortOf = (ref) => ref?.match(/\/([^/#]+)#\d+$/)?.[1] ?? null
+
 // Every commit of the branch already in main by content (`git cherry` marks it `-`): a local squash or
 // cherry-pick merged it without making it an ancestor.
 const appliedToMain = (main, branch) => {
@@ -125,7 +150,7 @@ const appliedToMain = (main, branch) => {
  * else null. `main` is the ref it was measured against (`origin/main` or `main`), `remote` whether that is
  * origin's. `worktree` is `cwd` while it still has `branch` checked out, else null.
  */
-export function unmergedBranch({ cwd, branch }, { mains, merged } = caches()) {
+export function unmergedBranch({ cwd, branch, effort = null }, { mains, merged, bases = new Map() } = caches()) {
   if (!cwd || !branch) return null
   const dir = existingDirOf(cwd)
   const main = dir && memo(mains, dir, () => mainCheckoutOf(dir))
@@ -133,6 +158,7 @@ export function unmergedBranch({ cwd, branch }, { mains, merged } = caches()) {
   const contained = memo(merged, main.path, () => mergedInto(main))
   if (!contained || contained.has(branch)) return null // merged, or git couldn't tell
   if (out(main.path, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]) === null) return null // deleted
+  if (!hasOwnCommits(main, branch, memo(bases, `${main.path}\n${effort}`, () => basesOf(main, effort)))) return null
   if (appliedToMain(main, branch)) return null
   // Rebase in the claim's worktree only while it still has this branch checked out (a reused one doesn't).
   const onBranch = existsSync(cwd) && out(cwd, ["symbolic-ref", "--quiet", "--short", "HEAD"]) === branch
@@ -154,7 +180,7 @@ export function unmergedTickets(vault, index, keep = () => true) {
     if (!claim) return []
     const branches = claim.branch ? [claim.branch] : branchesNamedFor(t.ref, claim.cwd, cache)
     return branches.flatMap((branch) => {
-      const u = memo(seen, `${claim.cwd}\n${branch}`, () => unmergedBranch({ cwd: claim.cwd, branch }, cache))
+      const u = memo(seen, `${claim.cwd}\n${branch}\n${t.effortKey}`, () => unmergedBranch({ cwd: claim.cwd, branch, effort: effortOf(t.ref) }, cache))
       return u ? [{ ref: t.ref, ...u, byName: !claim.branch }] : []
     })
   })
