@@ -64,7 +64,8 @@ const noVerb = (key) => (ctx) =>
 const TICKET_HINTS = {
   type: writtenOnce("type", "new"),
   title: writtenOnce("title", "new"),
-  target_repo: writtenOnce("target_repo", "new"),
+  target_repo: (ctx) =>
+    `to change ${code("target_repo")}, run ${code(ctx.wf(`target ${ctx.ref} <repo>`))} (or ${code("--clear")} to remove it)`,
   blockers: (ctx) => `to change ${code("blockers")}, run ${code(ctx.wf(`block ${ctx.ref} <blocker-ref>`))} (add ${code("--remove")} to drop one)`,
   claimed_by: (ctx) =>
     `${code("claimed_by")} is stamped by ${code(ctx.wf(`claim ${ctx.ref} --by <name>`))} and cleared by ${code(ctx.wf(`release ${ctx.ref}`))}`,

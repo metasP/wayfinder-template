@@ -19,10 +19,11 @@ import serial from "./lib/verbs/serial.mjs"
 import touches from "./lib/verbs/touches.mjs"
 import show from "./lib/verbs/show.mjs"
 import stats from "./lib/verbs/stats.mjs"
+import target from "./lib/verbs/target.mjs"
 import newTicket from "./lib/verbs/new.mjs"
 import wait from "./lib/verbs/wait.mjs"
 
-const VERBS = [frontier, show, lint, chart, mapStatus, newTicket, claim, release, wait, resolve, block, touches, bumpRuns, serial, migrate, stats, repoPath]
+const VERBS = [frontier, show, lint, chart, mapStatus, newTicket, claim, release, wait, resolve, block, touches, target, bumpRuns, serial, migrate, stats, repoPath]
 
 const { code, stdout, stderr } = main(process.argv.slice(2), {
   verbs: VERBS,

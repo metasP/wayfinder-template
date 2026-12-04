@@ -9,8 +9,9 @@ export const GLOBAL_FLAGS = Object.freeze({ json: "boolean", help: "boolean" })
 
 /**
  * Split argv into `{ flags, positionals }` against `spec` (`{ name: "boolean" | "string" | "strings" }`;
- * a `strings` flag may repeat and collects a list). `--name value` and `--name=value` both work; `--`
- * ends the flags. Unknown flags are usage errors.
+ * a `strings` flag may repeat and collects a list). `--name value` and `--name=value` both work; a
+ * value that starts with `--` needs `--name=--…` or `--name -- --…`. A bare `--` ends the flags.
+ * Unknown flags are usage errors.
  */
 export function parseArgs(argv, spec) {
   const known = { ...GLOBAL_FLAGS, ...spec }
@@ -38,9 +39,12 @@ export function parseArgs(argv, spec) {
       flags[name] = true
       continue
     }
-    const value = eq === -1 ? argv[++i] : arg.slice(eq + 1)
-    if (value === undefined || value === "" || (eq === -1 && value.startsWith("--")))
-      throw usageError(`--${name} needs a value`)
+    // `--name -- value` takes the next argument as the value even when it starts with `--`.
+    let value = eq === -1 ? argv[++i] : arg.slice(eq + 1)
+    if (eq === -1 && value === "--") value = argv[++i]
+    else if (eq === -1 && value?.startsWith("--"))
+      throw usageError(`--${name} needs a value — for a value that starts with --, write --${name}="${value}" or --${name} -- "${value}"`)
+    if (value === undefined || value === "") throw usageError(`--${name} needs a value`)
     flags[name] = known[name] === "strings" ? [...(flags[name] ?? []), value] : value
   }
   return { flags, positionals }
