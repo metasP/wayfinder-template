@@ -454,6 +454,22 @@ describe("overdue waits", () => {
   })
 })
 
+describe("stale waits", () => {
+  test("a waiting ticket with no wait_until is stale after stale_days; a dated or other-status one isn't", () => {
+    const idx = core.buildIndex([
+      map("r/e/map.md"),
+      ticket("r/e/issues/01-old.md", { status: "waiting", status_note: "x", status_since: "2026-09-01" }),
+      ticket("r/e/issues/02-dated.md", { status: "waiting", status_note: "x", status_since: "2026-09-01", wait_until: "2026-12-01" }),
+      ticket("r/e/issues/03-recent.md", { status: "waiting", status_note: "x", status_since: "2026-10-10" }),
+      ticket("r/e/issues/04-claimed.md", { status: "claimed", claimed_by: "a", status_since: "2026-09-01" }),
+    ])
+    const stale = (config) => core.staleWaits(idx, { today: TODAY, config }).map((s) => [s.ticket.ref, s.days])
+    assert.deepEqual(stale(), [["r/e#01", 43]])
+    assert.deepEqual(stale({ stale_days: 60 }), [])
+    assert.throws(() => core.staleWaits(idx), TypeError)
+  })
+})
+
 describe("map blocked_by states", () => {
   const blocked = (key, by) => map(`${key}/map.md`, { status: "paused", status_note: "x", blocked_by: by })
   const idx = core.buildIndex([

@@ -643,6 +643,21 @@ export function overdueWaits(index, { today } = {}) {
 }
 
 /**
+ * Waiting tickets with no `wait_until`, waiting for more than `stale_days`: `[{ ticket, days }]` by effort,
+ * then NN. With no date nothing ever reports them, so a PR nobody merges keeps a feature branch falling
+ * behind its base unseen.
+ */
+export function staleWaits(index, { today, config } = {}) {
+  const now = requireToday(today)
+  const limit = configValue(config, "stale_days")
+  return [...index.tickets.values()]
+    .filter((t) => t.status === "waiting" && !t.waitUntil && t.statusSince)
+    .map((ticket) => ({ ticket, days: daysBetween(ticket.statusSince, now) }))
+    .filter((s) => s.days > limit)
+    .sort((a, b) => byEffortThenNn(a.ticket, b.ticket))
+}
+
+/**
  * Maps that claim a state they aren't in: `[{ map, reason, days }]` in key order.
  *   · `idle`   — `active`, with pending tickets not all `waiting`, and nothing moved (the latest
  *                ticket `status_since` or the map's own, whichever is newer) for more than `stale_days`.
@@ -1118,6 +1133,15 @@ const timeFindings = (index, { today, config }) => [
   ),
   ...overdueWaits(index, { today }).map(({ ticket: t, days }) =>
     finding("warn", "overdue-wait", t.ref, `wait_until ${t.waitUntil} passed ${plural(days, "day")} ago`, `wf release ${t.ref}`),
+  ),
+  ...staleWaits(index, { today, config }).map(({ ticket: t, days }) =>
+    finding(
+      "warn",
+      "stale-wait",
+      t.ref,
+      `waiting for ${days} days with no wait_until (stale_days ${configValue(config, "stale_days")}) — check what it waits on and date it`,
+      `wf wait ${t.ref} ${NOTE_ARG} --until <YYYY-MM-DD>`,
+    ),
   ),
 ]
 

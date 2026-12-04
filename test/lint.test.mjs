@@ -247,7 +247,7 @@ describe("map state rules", () => {
       map("r/e/map.md", { status_since: "2026-09-01" }),
       ticket("r/e/issues/01-a.md", { status: "waiting", status_since: "2026-09-01", status_note: "owner" }),
     ]
-    assert.deepEqual(lint(waiting), [])
+    assert.deepEqual(lint(waiting).map((f) => f.rule), ["stale-wait"], "the map isn't idle; its undated wait is stale")
   })
 
   test("a map paused for more than paused_stale_days is a warn", () => {
@@ -309,6 +309,25 @@ describe("ticket time rules (warn)", () => {
       ["warn", "overdue-wait", "r/e#01", "wait_until 2026-10-12 passed 2 days ago", "wf release r/e#01"],
     ])
     assert.deepEqual(lint(waiting("2026-10-14")), [])
+  })
+
+  test("a waiting ticket with no wait_until, waiting longer than stale_days, is stale — fixed by dating it", () => {
+    const waiting = (fields) => [
+      map("r/e/map.md", { status_since: "2026-10-14" }),
+      ticket("r/e/issues/01-a.md", { status: "waiting", status_note: "PR #1", ...fields }),
+    ]
+    assert.deepEqual(summary(lint(waiting({ status_since: "2026-09-29" }))), [
+      [
+        "warn",
+        "stale-wait",
+        "r/e#01",
+        "waiting for 15 days with no wait_until (stale_days 14) — check what it waits on and date it",
+        "wf wait r/e#01 --note <note> --until <YYYY-MM-DD>",
+      ],
+    ])
+    assert.deepEqual(lint(waiting({ status_since: "2026-09-30" })), [], "14 days is not yet stale")
+    assert.deepEqual(lint(waiting({ status_since: "2026-09-29" }), { config: { stale_days: 30 } }), [])
+    assert.deepEqual(lint(waiting({ status_since: "2026-09-01", wait_until: "2026-10-20" })), [], "a dated wait is overdue-wait's")
   })
 })
 

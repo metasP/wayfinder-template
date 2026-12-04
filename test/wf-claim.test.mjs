@@ -155,15 +155,55 @@ describe("claimed_by", () => {
     assert.match(frontmatterOf(vault, "r/e/issues/01-a.md"), /^claimed_by: session:01234567$/m)
   })
 
-  test("from a linked worktree, its branch wins over the session id", () => {
-    const vault = oneTicket()
+  // A linked worktree on branch `branch`, in a repo of its own.
+  const worktreeOn = (branch) => {
     const repo = seed(makeVault())
     git(repo, "commit", "-q", "--allow-empty", "-m", "base")
     const worktree = join(repo, ".worktrees/s")
-    git(repo, "worktree", "add", "-q", "-b", "claude/fix-thing", worktree)
+    git(repo, "worktree", "add", "-q", "-b", branch, worktree)
+    return { repo, worktree }
+  }
+
+  test("from a linked worktree, the session id wins over its branch", () => {
+    const vault = oneTicket()
+    const { worktree } = worktreeOn("claude/fix-thing")
     const r = run(vault, ["claim", "r/e#01", "--json"], { cwd: worktree, env: { CLAUDE_CODE_SESSION_ID: "0123456789abcdef" } })
     assert.equal(r.code, 0, r.stderr)
+    assert.equal(r.json.data.claimed_by, "session:01234567")
+  })
+
+  test("from a linked worktree with no session id, its branch is used", () => {
+    const vault = oneTicket()
+    const { worktree } = worktreeOn("claude/fix-thing")
+    const r = run(vault, ["claim", "r/e#01", "--json"], { cwd: worktree })
+    assert.equal(r.code, 0, r.stderr)
     assert.equal(r.json.data.claimed_by, "claude/fix-thing")
+  })
+
+  test("the claim survives a branch rename: wait and release still find their holder", () => {
+    const vault = oneTicket()
+    const { worktree } = worktreeOn("claude/e-01-abc123")
+    const env = { CLAUDE_CODE_SESSION_ID: "0123456789abcdef" }
+    assert.equal(run(vault, ["claim", "r/e#01"], { cwd: worktree, env }).code, 0)
+    git(worktree, "branch", "-m", "fix/e-01")
+    const r = run(vault, ["wait", "r/e#01", "--note", "PR open"], { cwd: worktree, env })
+    assert.equal(r.code, 0, r.stderr)
+    assert.equal(run(vault, ["release", "r/e#01"], { cwd: worktree, env }).code, 0)
+  })
+
+  test("a claim stamped with the branch still belongs to the session on that branch", () => {
+    const vault = oneTicket({ status: "claimed", claimed_by: "claude/fix-thing" })
+    const { worktree } = worktreeOn("claude/fix-thing")
+    const r = run(vault, ["wait", "r/e#01", "--note", "n"], { cwd: worktree, env: { CLAUDE_CODE_SESSION_ID: "0123456789abcdef" } })
+    assert.equal(r.code, 0, r.stderr)
+  })
+
+  test("another session on a renamed branch is still refused", () => {
+    const vault = oneTicket({ status: "claimed", claimed_by: "session:01234567" })
+    const { worktree } = worktreeOn("fix/e-01")
+    const r = run(vault, ["release", "r/e#01"], { cwd: worktree, env: { CLAUDE_CODE_SESSION_ID: "fedcba9876543210" } })
+    assert.equal(r.code, 1)
+    assert.match(r.stderr, /held by session:01234567 and you are session:fedcba98/)
   })
 
   test("a linked worktree on a detached HEAD falls through to the session id", () => {
@@ -345,7 +385,7 @@ describe("claim commit trailers", () => {
     git(repo, "worktree", "add", "-q", "-b", "claude/other-effort-07-abc123", worktree)
     const r = run(vault, ["claim", "r/e#01", "--json"], { cwd: worktree, env: { CLAUDE_CODE_SESSION_ID: "0123456789abcdef" } })
     assert.equal(r.code, 0, r.stderr)
-    assert.equal(r.json.data.claimed_by, "claude/other-effort-07-abc123")
+    assert.equal(r.json.data.claimed_by, "session:01234567")
     assert.equal(git(vault, "log", "-1", "--format=%s", "HEAD"), "wf(claim): r/e#01")
     assert.equal(body(vault), `Session: 0123456789abcdef\nCwd: ${realpathSync(worktree)}\nBranch: claude/other-effort-07-abc123`)
     assert.equal(git(vault, "log", "-1", "--format=%(trailers:key=Session,valueonly)", "HEAD").trim(), "0123456789abcdef")
