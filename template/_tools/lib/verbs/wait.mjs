@@ -1,6 +1,8 @@
 // `wf wait <ref> --note "…" [--until YYYY-MM-DD] [--by name] [--force]` — open/claimed → waiting (spec
 // *Verbs*; Q26): the ticket leaves the frontier until an outside event, and lint flags it once
 // `wait_until` passes. A claim stays with whoever waits, and only the holder waits it (`--force`: Q13).
+// On a ticket already waiting it re-notes: `status_note` is replaced, `status_since` keeps the day the
+// wait began, and `wait_until` changes only when `--until` is given.
 import { ticketArg } from "../args.mjs"
 import { isoDate } from "../core.mjs"
 import { usageError } from "../errors.mjs"
@@ -34,8 +36,22 @@ export default {
     const t = ticketArg(positionals[0], ctx)
     assertTransition(t, "wait")
     assertHolder(t, "wait", flags)
+    if (t.status === "waiting") return renote(ctx, t, note, until)
     const changes = [["status", "waiting"], ["status_since", ctx.today], ["status_note", note], ["wait_until", until]]
     return transition(ctx, t, changes, { status: "waiting", status_since: ctx.today, status_note: note, wait_until: until })
   },
-  report: (outcome) => report(outcome, `${outcome.ref} is waiting: ${outcome.data.status_note}`),
+  report: (outcome) => {
+    const { status_note: note, previous_note: was } = outcome.data
+    if (!outcome.commit) return report(outcome, `${outcome.ref} already waits on: ${note}`)
+    return report(outcome, `${outcome.ref} is waiting: ${note}${was ? ` (was: ${was})` : ""}`)
+  },
+}
+
+// A waiting ticket's new note (and `--until`, when given); the same note and date write nothing.
+function renote(ctx, t, note, until) {
+  const waitUntil = until ?? t.waitUntil ?? null
+  const data = { status: "waiting", status_since: t.statusSince, status_note: note, wait_until: waitUntil, previous_note: t.statusNote ?? null }
+  if (note === t.statusNote && waitUntil === (t.waitUntil ?? null)) return { ref: t.ref, edits: [], data: { ref: t.ref, ...data } }
+  const changes = [["status_note", note], ...(until ? [["wait_until", until]] : [])]
+  return transition(ctx, t, changes, data)
 }

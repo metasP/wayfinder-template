@@ -68,7 +68,7 @@ const TICKET_HINTS = {
     `to change ${code("target_repo")}, run ${code(ctx.wf(`target ${ctx.ref} <repo>`))} (or ${code("--clear")} to remove it)`,
   blockers: (ctx) => `to change ${code("blockers")}, run ${code(ctx.wf(`block ${ctx.ref} <blocker-ref>`))} (add ${code("--remove")} to drop one)`,
   claimed_by: (ctx) =>
-    `${code("claimed_by")} is stamped by ${code(ctx.wf(`claim ${ctx.ref} --by <name>`))} and cleared by ${code(ctx.wf(`release ${ctx.ref}`))}`,
+    `${code("claimed_by")} is stamped by ${code(ctx.wf(`claim ${ctx.ref} --by <name>`))} (${code("--take-over")} for a ticket someone else holds) and cleared by ${code(ctx.wf(`release ${ctx.ref}`))}`,
   status_note: (ctx) =>
     `${code("status_note")} is set by ${code(ctx.wf(`wait ${ctx.ref} --note "…"`))} and cleared by ${code(ctx.wf(`release ${ctx.ref}`))} or ${code("resolve")}`,
   wait_until: (ctx) => `${code("wait_until")} is set by ${code(ctx.wf(`wait ${ctx.ref} --note "…" --until YYYY-MM-DD`))}`,

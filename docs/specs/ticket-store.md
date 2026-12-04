@@ -297,6 +297,9 @@ All verbs:
 - Exit `0` on success; `1` when an invariant is violated (the message states the invariant and the fixing
   command); `2` on usage or environment errors. A write that fails with `EPERM`/`EACCES` says the vault is
   probably outside the sandbox's writable paths.
+- A non-zero exit says why on its first line (`wf: <message>`, on stderr, written before any stdout) so
+  `2>&1 | head` keeps it; when more than two lines follow (fix commands, warnings, a usage listing), the last
+  line repeats it as `wf: exit <code> — <message>` so `| tail` keeps it too.
 - Write CLI messages in English. Text written into notes follows `language:` in *Wayfinder Config* (Q36).
 
 Ticket transitions (Q24):
@@ -305,8 +308,9 @@ Ticket transitions (Q24):
 | --- | --- | --- |
 | `new <repo/effort> --type research\|prototype\|grilling\|task\|R\|P\|G\|T --title "…" [--question "…" \| stdin] [--blocker ref]… [--target-repo R]` | — → `open` | Map exists and is not `done` / `dropped`. NN = highest + 1, reserved under the lock with an exclusive create. Writes the `## Question` / `## Answer` skeleton. Blockers must resolve and must not form a cycle. |
 | `claim <ref> [--by name] [--force]` | `open` → `claimed` | Re-read under the lock. Not blocked; map `active`. On a `serial` map, no other ticket of it `claimed` (`--force` skips this). Stamps `claimed_by`. |
+| `claim <ref> --take-over [--by name]` | `claimed`/`waiting` → `claimed` | Takes a ticket someone else holds (an archived session) in one commit: stamps `claimed_by` with the caller, clears `status_note` and `wait_until`. Same map and blocker checks as `claim`; the serial check applies to a `waiting` ticket. |
 | `release <ref>` | `claimed`/`waiting` → `open` | Clears `claimed_by`, `status_note`, `wait_until`. Refuses a `claimed_by` other than the caller (found as for `claim`) unless `--force`; a ticket `wf migrate` marked `unknown (before wf)` is anyone's. |
-| `wait <ref> --note "…" [--until YYYY-MM-DD]` | `open`/`claimed` → `waiting` | Note required. Refuses a `claimed_by` other than the caller unless `--force`. |
+| `wait <ref> --note "…" [--until YYYY-MM-DD]` | `open`/`claimed`/`waiting` → `waiting` | Note required. Refuses a `claimed_by` other than the caller unless `--force`. On a `waiting` ticket it re-notes: replaces `status_note`, keeps `status_since`, changes `wait_until` only when `--until` is given; the same note and date write nothing. |
 | `resolve <ref> --gist "…" [--answer-file <file>]` | `claimed`/`waiting` → `resolved` | `## Answer` non-empty and not the placeholder. Appends `- [[NN-slug]]: <gist>` to *Decisions so far*, re-reading the map under the lock. `--answer-file` first replaces the ticket's `## Answer` in the main checkout with the file's (its `## Answer` section when it has one, else all of it), in the same commit — how a session in a vault worktree resolves. A gist that starts with `--` is passed as `--gist="--…"` or `--gist -- "--…"`. |
 | `resolve <ref> --out-of-scope --gist "…"` | `open`/`claimed` → `resolved` | Appends to `## Out of scope` instead. |
 

@@ -30,17 +30,28 @@ const warningLines = (warnings = []) => warnings.map((w) => `wf: warning: ${w}`)
 const success = (json, { data, text, exitCode = EXIT.OK, message = "", warnings = [] }) => {
   const ok = exitCode === EXIT.OK
   const error = ok ? null : { code: exitCode, message, details: [] }
-  const stderr = warningLines(warnings).join("\n")
+  const said = !ok && !json && message ? [`wf: ${message}`] : []
+  const stderr = [...said, ...warningLines(warnings)].join("\n")
   return { code: exitCode, stdout: json ? JSON.stringify({ ok, data, error }, null, 2) : text, stderr }
+}
+
+// More lines than this under an error's first line, and the error is said again as the last line.
+const ERROR_TAIL_AFTER = 2
+
+// An error's text: the error itself first (what `| head -1` keeps), then the fixing commands and the
+// warnings; when those run long (a usage listing), the error again as the last line (what `| tail` keeps).
+const errorText = ({ code, message, details }, warned) => {
+  const below = [...details.map((d) => `  ${d}`), ...warned]
+  const again = below.length > ERROR_TAIL_AFTER ? [`wf: exit ${code} — ${message}`] : []
+  return [`wf: ${message}`, ...below, ...again].join("\n")
 }
 
 const failure = (json, error) => {
   const { code, message, details } = error
   const warned = warningLines(error.warnings)
-  const text = [...warned, `wf: ${message}`, ...details.map((d) => `  ${d}`)].join("\n")
   return json
     ? { code, stdout: JSON.stringify({ ok: false, data: null, error: { code, message, details } }, null, 2), stderr: warned.join("\n") }
-    : { code, stdout: "", stderr: text }
+    : { code, stdout: "", stderr: errorText(error, warned) }
 }
 
 const runVerb = (verb, rest, { toolsDir }) => {

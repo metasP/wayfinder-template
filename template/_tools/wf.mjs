@@ -29,6 +29,8 @@ const { code, stdout, stderr } = main(process.argv.slice(2), {
   verbs: VERBS,
   toolsDir: fileURLToPath(new URL(".", import.meta.url)),
 })
+// A failure says so first: stderr before stdout, so `2>&1 | head` shows the error line.
+if (code !== 0 && stderr) process.stderr.write(`${stderr}\n`)
 if (stdout) process.stdout.write(`${stdout}\n`)
-if (stderr) process.stderr.write(`${stderr}\n`)
+if (code === 0 && stderr) process.stderr.write(`${stderr}\n`)
 process.exitCode = code

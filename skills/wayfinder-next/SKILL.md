@@ -80,8 +80,27 @@ node __VAULT__/_tools/wf.mjs bump-runs <repo/effort> --count <k> --json
 
 - **Explicit numbers given** → those are the tickets. Validate them (next section); don't silently substitute others.
 - **No argument** → take the frontier's **round 1** rows **in `wf frontier` order** and spawn **1–3 chips** (see below).
-- **No argument, and the frontier has no row for this map** → read the map's `## Tickets` block (see [Validate](#validate-before-spawning--and-confirm)). If any line is not `resolved`, report what holds each one (blocked, claimed, waiting, or the map isn't `active`) and stop.
+- **No argument, and the frontier has no row for this map** → read the map's `## Tickets` block (see [Validate](#validate-before-spawning--and-confirm)). Any `waiting` line first goes through [Waiting on a PR](#waiting-on-a-pr--check-it-merged). If any line is still not `resolved`, report what holds each one (blocked, claimed, waiting, or the map isn't `active`) and stop.
   **Every line `resolved`, and the map's `status:` is `active`** → if its `## Not yet specified` or scope still names work, the next ticket is in the fog: commission **one** with `wf new` (see [Fog ticket](#fog-ticket--wf-new)) and spawn its chip like any other — the batch is that one chip. Nothing left to name → the map is complete: [close it and leave a `/retro` card](#complete-map--close-it-and-leave-a-retro-card), then stop. A map that is not `active` gets no new ticket — report its status and stop.
+
+### Waiting on a PR → check it merged
+
+A ticket parked as `waiting` on a pull request stays off the frontier after the PR merges, until someone
+resolves it — so an empty frontier can hide finished work. For each `waiting` line, read its `status_note`
+(`node __VAULT__/_tools/wf.mjs show <ref> --json` → `data.frontmatter.status_note`). A note with a pull
+request URL (`https://github.com/<owner>/<repo>/pull/<n>`) → read that PR's `merged` and `merge_commit_sha`
+(`gh pr view <url> --json merged,mergeCommit,baseRefName`, or `GET /repos/<owner>/<repo>/pulls/<n>`).
+
+- **merged** → offer to resolve it **here**, one question for all of them: **Resolve here** · **Leave it**
+  (`th`: **resolve ที่นี่** · **ปล่อยไว้**). This is bookkeeping on finished work, the one exception to
+  [This session never works the ticket](#this-session-never-works-the-ticket): on **Resolve here**, write an
+  answer file (the PR link, its base branch and merge commit, the ticket's existing `## Answer` text if it has
+  one) and run `node __VAULT__/_tools/wf.mjs resolve <ref> --answer-file <file> --gist "…"`. A PR that merged
+  into a branch nobody uses yet (a feature branch) has not landed — name it and leave the ticket waiting.
+- **not merged**, or no PR URL in the note → leave it; report it with its note.
+- After any resolve, run the frontier again: a resolved ticket may unblock the next one.
+
+Report what you checked either way, so a ticket left waiting on a merged PR is never silent.
 
 ### Fog ticket → `wf new`
 
