@@ -1141,6 +1141,23 @@ const linkTargetOf = (raw) => {
   return stemOf(link ? link[1].trim() : String(raw).trim())
 }
 
+/**
+ * Ticket types that write only their `## Answer` when `touches:` is missing; any other type takes its
+ * whole repo (`_tools/lib/rounds.mjs`, which `wf frontier` deals rounds with).
+ */
+export const ANSWER_ONLY_TYPES = new Set(["research", "grilling"])
+
+// An open or claimed ticket of a type that writes files, with no `touches:` at all (`touches: []`, from
+// `wf touches --none`, is a stated answer): `wf frontier` gives it the whole repo, so it pushes every
+// ticket of that repo into a later round, or empties round 1 (ship-path-hygiene#18).
+const missingTouches = (index) =>
+  [...index.tickets.values()].flatMap((t) => {
+    if ((t.status !== "open" && t.status !== "claimed") || t.touches !== null) return []
+    if (ANSWER_ONLY_TYPES.has(t.type)) return []
+    const message = `no touches: — wf frontier gives this ${t.type ?? "ticket"} its whole repo, so no ticket of that repo runs beside it`
+    return [finding("warn", "missing-touches", t.ref, message, `wf touches ${t.ref} <glob>… (or --none: it writes only its answer)`)]
+  })
+
 // `wf resolve` refuses an empty or placeholder answer; a ticket resolved before it (or by hand) may
 // still carry one. A ticket the map lists under `## Out of scope` needs no answer.
 const unansweredResolved = (index) =>
@@ -1300,6 +1317,7 @@ export function lint(index, { today, config, sort } = {}) {
     ...[...index.efforts.values()].filter((e) => e.map).flatMap(mapStatusFindings),
     ...[...index.maps.values()].flatMap((m) => blockDrift(index, m, config?.language)),
     ...unansweredResolved(index),
+    ...missingTouches(index),
     ...openBoardLines(index),
     ...branchWithoutPr(index),
     ...issueAssetClashes(index),

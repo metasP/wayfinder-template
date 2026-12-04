@@ -1,6 +1,7 @@
 // `wf frontier` — open, unblocked tickets on active maps, in *Wayfinder Picks* order (spec *Verbs*),
 // each with the round it can run in beside the others: round 1 starts now, alongside the claimed
-// tickets; a ticket whose `touches:` overlap one ahead of it waits for a later round (lib/rounds.mjs).
+// tickets; a ticket whose `touches:` overlap one ahead of it waits for a later round (lib/rounds.mjs),
+// and its row says why (`collisions`).
 import { frontier, unblocks } from "../core.mjs"
 import { effortArg } from "../args.mjs"
 import { planRounds } from "../rounds.mjs"
@@ -23,16 +24,19 @@ const row = (index, t, plan) => ({
   touches: t.touches,
   round: plan.get(t.ref).round,
   collides_with: plan.get(t.ref).collidesWith,
+  collisions: plan.get(t.ref).collisions,
 })
 
-// One block per round, `round N` then its tickets in pick order; a later round's line names what it waits for.
+// One block per round, `round N` then its tickets in pick order; a later round's line names what it waits
+// for and why — the overlapping files, a ticket with no `touches:`, or a serial map (ship-path-hygiene#18).
 const textOf = (rows) => {
   if (!rows.length) return "no open, unblocked tickets on active maps"
   const width = Math.max(...rows.map((r) => r.ref.length))
   const typeWidth = Math.max(...rows.map((r) => String(r.type).length))
   const line = (r) => {
     const target = r.target_repo ? `  → ${r.target_repo}` : ""
-    const after = r.round > 1 ? `  (after ${r.collides_with.join(", ")})` : ""
+    const why = r.collisions.map((c) => `${c.ref}: ${c.reason}`).join("; ")
+    const after = r.round > 1 ? `  (after ${why})` : ""
     return `  ${r.ref.padEnd(width)}  ${String(r.type).padEnd(typeWidth)}  ${r.title ?? ""}${target}${after}`
   }
   const last = Math.max(...rows.map((r) => r.round))

@@ -80,7 +80,7 @@ describe("doctor: content comes from the core's lint()", () => {
   test("warn findings are reported without failing; a schema-2 note is held to no rule of doctor's own", () => {
     // A schema-2 ticket has no `effort` field: the old doctor content section failed it for that.
     const vault = vaultWithDoctor({
-      notes: [map("r/a/map.md"), ticket("r/a/issues/01-ok.md", { title: "OK", stray_key: "x" })],
+      notes: [map("r/a/map.md"), ticket("r/a/issues/01-ok.md", { title: "OK", stray_key: "x", touches: ["a.md"] })],
     })
     const { d, l } = onOneDay(() => ({ d: doctor(vault), l: wf(vault, ["lint", "--json"]) }))
     assert.deepEqual(d.json.lint.findings, l.json.data.findings)

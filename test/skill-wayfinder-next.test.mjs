@@ -297,3 +297,20 @@ describe("wayfinder-next skill", () => {
     assert.match(refused.json.error.details.join("\n"), /^fix: /m, "an invariant refusal carries its fix in error.details")
   })
 })
+
+describe("wayfinder-next: a serial map gets one chip at a time (ship-path-hygiene#18)", () => {
+  const section = SKILL.slice(SKILL.indexOf("**Serial map, more than one chip**"), SKILL.indexOf("**If every requested ticket is clean"))
+
+  test("asks once before putting two of a serial map's tickets in flight: one at a time, or wf serial off", () => {
+    assert.ok(section.length > 0, "no serial-map section before the clean-spawn rule")
+    assert.match(section, /`AskUserQuestion`/)
+    assert.match(section, /\*\*One at a time\*\*[^\n]*\*\*Turn serial off\*\*[^\n]*\*\*Cancel\*\*/)
+    assert.match(section, /\*\*ทีละใบ\*\*[^\n]*\*\*ปิด serial\*\*[^\n]*\*\*ยกเลิก\*\*/)
+    assert.match(section, /wf\.mjs serial <repo\/effort> off/)
+    assert.match(section, /Never put `claim --force` in a chip/)
+  })
+
+  test("reports why a row waits from the frontier's collisions", () => {
+    assert.match(SKILL, /`collisions` gives each one with its `reason`/)
+  })
+})

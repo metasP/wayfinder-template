@@ -58,7 +58,7 @@ describe("usage errors exit 2", () => {
     assert.match(top.stdout, /wf map-status <repo\/effort> active\|paused\|dropped\|done \[--note "…"\] \[--superseded-by <repo\/effort>\] \[--force\] \[--json\]/)
     assert.match(top.stdout, /wf bump-runs <repo\/effort> \[--count k\] \[--json\]/)
     assert.match(top.stdout, /wf serial <repo\/effort> on\|off \[--json\]/)
-    assert.match(top.stdout, /wf touches <ref> <glob>… \| --none \| --clear \[--json\]/)
+    assert.match(top.stdout, /wf touches <ref> <glob>… \[--add\] \| --none \| --clear \[--json\]/)
     const verb = wf(smallVault(), ["lint", "--help"])
     assert.equal(verb.code, 0)
     assert.match(verb.stdout, /^usage: wf lint/)
@@ -178,7 +178,7 @@ describe("frontmatter inside the subset", () => {
         },
         {
           path: "r/e/issues/01-gate.md",
-          text: `﻿---\ntype: task\nstatus: open\nstatus_since: "${RECENT}"\ntitle: "Gate: the first"\nblockers: []\n---\n`,
+          text: `﻿---\ntype: task\nstatus: open\nstatus_since: "${RECENT}"\ntitle: "Gate: the first"\nblockers: []\ntouches: [gate.md]\n---\n`,
         },
         {
           path: "r/e/issues/02-after.md",

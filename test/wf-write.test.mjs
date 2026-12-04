@@ -17,8 +17,8 @@ const twoTickets = () =>
     makeVault({
       notes: [
         { ...map("r/e/map.md"), body: MAP_BODY(ticketsBlock("- [[01-a]] · task · open · A\n- [[02-b]] · task · open · B ⛔")) },
-        ticket("r/e/issues/01-a.md", { title: "A" }),
-        ticket("r/e/issues/02-b.md", { title: "B", blockers: ["[[01-a]]"] }),
+        ticket("r/e/issues/01-a.md", { title: "A", touches: ["a.md"] }),
+        ticket("r/e/issues/02-b.md", { title: "B", blockers: ["[[01-a]]"], touches: ["b.md"] }),
       ],
     }),
   )
