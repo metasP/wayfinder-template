@@ -2,10 +2,12 @@
 // *Verbs*; Q26): the ticket leaves the frontier until an outside event, and lint flags it once
 // `wait_until` passes. A claim stays with whoever waits, and only the holder waits it (`--force`: Q13).
 // On a ticket already waiting it re-notes: `status_note` is replaced, `status_since` keeps the day the
-// wait began, and `wait_until` changes only when `--until` is given.
+// wait began, and `wait_until` changes only when `--until` is given. A ticket blocked by an open ticket
+// of its own map is refused (`--force` waits anyway): `waiting` is for an outside event, and a claim
+// held across an in-map blocker made the next chip `--take-over` (puff-mochi-ep01-v2 #12) — release it.
 import { ticketArg } from "../args.mjs"
-import { isoDate } from "../core.mjs"
-import { usageError } from "../errors.mjs"
+import { isoDate, openBlockers } from "../core.mjs"
+import { invariantError, usageError } from "../errors.mjs"
 import { report } from "../pipeline.mjs"
 import { assertHolder, assertTransition, transition } from "./ticket.mjs"
 
@@ -20,6 +22,16 @@ const untilArg = (until) => {
 const noteArg = (note) => {
   if (note === undefined || note.trim() === "") throw usageError('wait needs --note "…" saying what the ticket waits on')
   return note.trim()
+}
+
+// Refuse a wait on a blocker of the same map: that ticket resolves through the map, not outside it.
+const assertNoMapBlocker = (index, t, force) => {
+  if (force) return
+  const inMap = openBlockers(index, t).filter((ref) => ref?.startsWith(`${t.effortKey}#`))
+  if (inMap.length === 0) return
+  throw invariantError(`${t.ref} is blocked by ${inMap.join(", ")} in its own map — waiting is for an outside event, and a held claim makes the next chip take it over`, {
+    fix: [`wf release ${t.ref}`, `wf wait ${t.ref} --note "…" --force, when it also waits on something outside the map`],
+  })
 }
 
 export default {
@@ -37,6 +49,7 @@ export default {
     assertTransition(t, "wait")
     assertHolder(t, "wait", flags)
     if (t.status === "waiting") return renote(ctx, t, note, until)
+    assertNoMapBlocker(ctx.index, t, flags.force === true)
     const changes = [["status", "waiting"], ["status_since", ctx.today], ["status_note", note], ["wait_until", until]]
     return transition(ctx, t, changes, { status: "waiting", status_since: ctx.today, status_note: note, wait_until: until })
   },

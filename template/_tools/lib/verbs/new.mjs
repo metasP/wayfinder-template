@@ -1,9 +1,11 @@
-// `wf new <repo/effort> --type research|prototype|grilling|task|R|P|G|T --title "…" [--question "…" | stdin] [--blocker ref]… [--target-repo R] [--touches glob]… [--card url]`
+// `wf new <repo/effort> --type research|prototype|grilling|task|R|P|G|T --title "…" [--question "…" | stdin] [--blocker ref]… [--target-repo R] [--touches glob]… [--card url] [--force] [--ref-only]`
 // — — → open (spec *Verbs*: ticket transitions). NN is the effort's highest + 1, taken under the lock
 // and written with an exclusive create, so two sessions never get the same number. The note gets the
 // `## Question` / `## Answer` skeleton; the placeholder follows `language:` (Q36). `--card` names the
 // work repo's card this ticket builds: the map's `## Build board` gets `- [ ] [#N](url) ↔ NN — title`
-// in the same commit — the line `wf resolve` ticks (retro of dashboard-navigation, C).
+// in the same commit — the line `wf resolve` ticks (retro of dashboard-navigation, C). A title the
+// effort already has is refused unless `--force`: a retried `wf new` (its output misread as a failure)
+// made a second ticket (puff-mochi-ep01-v2 #19/#20). `--ref-only` prints just the new ref, for a script.
 import { readFileSync } from "node:fs"
 import { isatty } from "node:tty"
 import { effortRefArg, oneLineFlag, touchesArg } from "../args.mjs"
@@ -77,6 +79,18 @@ const nextNn = (index, key) => {
   return Math.max(0, ...tickets, ...duplicates) + 1
 }
 
+// The effort's ticket that already has this title (case and spacing aside), or undefined.
+const sameTitle = (a, b) => a.toLowerCase().replace(/\s+/g, " ") === b.toLowerCase().replace(/\s+/g, " ")
+const titleTaken = (index, key, title) => (index.efforts.get(key)?.tickets ?? []).find((t) => t.title && sameTitle(t.title, title))
+
+const assertNewTitle = (ctx, key, title, force) => {
+  const taken = force ? undefined : titleTaken(ctx.index, key, title)
+  if (!taken) return
+  throw invariantError(`${taken.ref} (${taken.status}) already has the title ${JSON.stringify(title)} — wf new would make a second ticket`, {
+    fix: [`wf show ${taken.ref}`, "the same wf new with --force, when a second ticket is meant"],
+  })
+}
+
 // A card's link text: `#N` from an issue or PR URL's trailing number, else the URL itself.
 const CARD_NUMBER_RE = /\/(\d+)\/?(?:[?#].*)?$/
 const cardArg = (card) => {
@@ -103,8 +117,8 @@ const skeleton = (fields, question, language) =>
 export default {
   name: "new",
   summary: "— → open: a new ticket with the next NN",
-  usage: 'wf new <repo/effort> --type research|prototype|grilling|task|R|P|G|T --title "…" [--question "…" | stdin] [--blocker ref]… [--target-repo R] [--touches glob]… [--card url] [--json]',
-  flags: { type: "string", title: "string", question: "string", blocker: "strings", "target-repo": "string", touches: "strings", card: "string" },
+  usage: 'wf new <repo/effort> --type research|prototype|grilling|task|R|P|G|T --title "…" [--question "…" | stdin] [--blocker ref]… [--target-repo R] [--touches glob]… [--card url] [--force] [--ref-only] [--json]',
+  flags: { type: "string", title: "string", question: "string", blocker: "strings", "target-repo": "string", touches: "strings", card: "string", force: "boolean", "ref-only": "boolean" },
   minPositionals: 1,
   maxPositionals: 1,
   writes: () => true,
@@ -117,6 +131,7 @@ export default {
   },
   plan(ctx, { flags, positionals }) {
     const home = effortOf(positionals[0], ctx)
+    assertNewTitle(ctx, home.key, flags.title, flags.force === true)
     const blockers = (flags.blocker ?? []).map((input) => blockerArg(input, ctx, home))
     const ref = formatRef({ ...home, nn: nextNn(ctx.index, home.key) })
     const nn = ref.split("#").pop()
@@ -131,6 +146,8 @@ export default {
     const board = flags.card === null ? {} : { card: flags.card }
     return { ref, edits, data: { ref, path, ...fields, ...optional, ...board } }
   },
-  report: (outcome) =>
-    report(outcome, `created ${outcome.ref} at ${outcome.data.path}${outcome.data.card ? " · added its ## Build board line" : ""}`),
+  report: (outcome, { flags }) => {
+    const said = report(outcome, `created ${outcome.ref} at ${outcome.data.path}${outcome.data.card ? " · added its ## Build board line" : ""}`)
+    return flags["ref-only"] ? { ...said, text: outcome.ref } : said
+  },
 }

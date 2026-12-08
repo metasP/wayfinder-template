@@ -297,6 +297,29 @@ describe("wf wait", () => {
     refused(oneTicket({ status: "resolved" }), ["wait", "r/e#01", "--note", "n"], /r\/e#01 is resolved/, "wf new r/e --type task --title <title> (a resolved ticket stays resolved; open a follow-up)")
   })
 
+  test("refuses a ticket blocked inside its own map and points at release", () => {
+    const vault = vaultWith([
+      map("r/e/map.md"),
+      ticket("r/e/issues/01-a.md", { status: "claimed", claimed_by: "bob", blockers: ["[[02-gate]]"] }),
+      ticket("r/e/issues/02-gate.md"),
+    ])
+    refused(vault, ["wait", "r/e#01", "--note", "รอใบ 02", "--by", "bob"], /r\/e#01 is blocked by r\/e#02 in its own map — waiting is for an outside event/, "wf release r/e#01")
+  })
+
+  test("--force waits on an in-map blocker anyway; a blocker in another map or a resolved one doesn't refuse", () => {
+    const blocked = (blocker, gate = {}) =>
+      vaultWith([
+        map("r/e/map.md"),
+        map("r/f/map.md"),
+        ticket("r/e/issues/01-a.md", { blockers: [blocker] }),
+        ticket("r/e/issues/02-gate.md", gate),
+        ticket("r/f/issues/01-other.md"),
+      ])
+    assert.equal(run(blocked("[[02-gate]]"), ["wait", "r/e#01", "--note", "n", "--force"]).code, 0)
+    assert.equal(run(blocked("[[r/f/issues/01-other]]"), ["wait", "r/e#01", "--note", "n"]).code, 0)
+    assert.equal(run(blocked("[[02-gate]]", { status: "resolved" }), ["wait", "r/e#01", "--note", "n"]).code, 0)
+  })
+
   test("on a waiting ticket it re-notes: the note changes, status_since and the holder stay", () => {
     const vault = oneTicket({ status: "waiting", claimed_by: "bob", status_note: "รอ Tong รัน ship", status_since: "2020-01-02", wait_until: "2099-01-01" })
     const r = run(vault, ["wait", "r/e#01", "--note", "รอ merge https://github.com/o/r/pull/7", "--by", "bob"])

@@ -80,15 +80,35 @@ const globRe = (segments) => {
   }
 }
 
+// A segment with each wildcard (`*`, `?`, a `[…]` class, a stray `[`) read as `*`; its literal head is
+// what comes before the first, its tail what comes after the last — the whole segment when it has none.
+const starred = (segment) => segment.replace(/\[[^\]]*\]|[?[]/g, "*")
+const headOf = (segment) => starred(segment).split("*")[0]
+const tailOf = (segment) => starred(segment).split("*").pop()
+// Whether two segments surely name no common entry: their literal heads or tails disagree
+// (`pm_easter_egg*` and `sfx_lettering*`, `*.py` and `*.mjs`).
+const segmentsDisjoint = (x, y) => {
+  const [hx, hy] = [headOf(x), headOf(y)]
+  const [tx, ty] = [tailOf(x), tailOf(y)]
+  return !(hx.startsWith(hy) || hy.startsWith(hx)) || !(tx.endsWith(ty) || ty.endsWith(tx))
+}
+
+// Two globs overlap unless some segment both reach before a `**` surely differs: a glob may name a
+// directory, so the shorter one's last segment may hold the longer one's files (puff-mochi-ep01-v2-retro-fixes#07).
+const globsMeet = (sa, sb) => {
+  const stop = (s) => (s.includes("**") ? s.indexOf("**") : s.length)
+  const reach = Math.min(stop(sa), stop(sb))
+  return !sa.slice(0, reach).some((x, i) => segmentsDisjoint(x, sb[i]))
+}
+
 // Two brace-free entries. A plain path is a file or a directory, so a directory overlaps everything
-// under it; a glob may name a directory too. Between two globs this is conservative: they overlap when
-// the literal base of one holds the other's.
+// under it; a glob may name a directory too.
 const overlapOne = (sa, sb) => {
   const [wa, wb] = [isWild(sa), isWild(sb)]
   if (!wa && !wb) return startsWith(sa, sb) || startsWith(sb, sa)
   const [ba, bb] = [literalBase(sa), literalBase(sb)]
   const basesNest = startsWith(ba, bb) || startsWith(bb, ba)
-  if (wa && wb) return basesNest
+  if (wa && wb) return basesNest && globsMeet(sa, sb)
   const [glob, path] = wa ? [sa, sb] : [sb, sa]
   const re = globRe(glob)
   if (!re) return basesNest

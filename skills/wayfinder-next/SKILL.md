@@ -7,6 +7,8 @@ description: Start the NEXT wayfinder session(s) — one `start_session` per tic
 
 Start the next wayfinder session(s) with `start_session` — each a "chip" in the sidebar, in its own worktree on a branch named after the ticket. Each chip's title is `#RR-LNN-{short title}`; its prompt is a self-contained `/wayfinder` kickoff for that one ticket. The session that runs this skill only starts them — the ticket is claimed and worked in the new session.
 
+**A ticket first, then its chip.** Work that has no ticket yet gets one with `wf new` (it refuses a title the map already has; `--force` when a second one is meant), then its chip through this skill with that `NN` — never a bare `start_session`, whose chip has no `#RR-LNN` title and no `<effort>-<NN>` branch.
+
 **One chip = one ticket, always.** A chip may cover several tickets only in the sense that you spawn several chips — never write a prompt that tells one session to resolve more than one ticket.
 
 ## Language
@@ -273,7 +275,8 @@ Repo paths: <target repo> = <main checkout> · vault = __VAULT__ — use these, 
 
 Mode: Work through the map. Do ticket <NN> (<title>) — issues/<NN>-<slug>.md
 First, before the claim, check your branch: git branch --show-current must contain <effort>-<NN> (if not, stop and report). Then work and claim in the folder you started in, even when its name doesn't match — the app picks or recycles worktree folders itself; the branch and the claim's trailers name the ticket
-Follow the wayfinder steps: claim the ticket before starting, resolve, record (## Answer + status:resolved + add 1 line to the map's "Decisions so far"); resolve at most 1 ticket per session
+Follow the wayfinder steps: claim the ticket before starting, resolve, record with `wf resolve --gist` (it writes ## Answer, status:resolved and the map's "Decisions so far" line — never add that line by hand); resolve at most 1 ticket per session
+New work mid-ticket: `wf new` first, then `/wayfinder-next <NN>` for its chip — never `start_session` directly; `wf new` refuses a title the map already has, so a retry is safe (`--ref-only` prints just the ref). Blocked by a ticket of this map: `wf release` the ticket, not `wf wait`
 Check gates and the go-ahead: the user answers them in this chip itself — ask each one in your own wrap_up, and when you stop at a gate, tell the user to answer here
 <merge line>
 <merge script line>
@@ -309,7 +312,8 @@ Map: <absolute map.md path>
 
 โหมด: Work through the map. ทำ ticket <NN> (<title>) — issues/<NN>-<slug>.md
 ก่อน claim ให้ตรวจ branch ก่อน: git branch --show-current ต้องมี <effort>-<NN> (ถ้าไม่มี หยุดแล้วรายงาน) · แล้วทำงานและ claim ใน folder ที่ได้มาเลย แม้ชื่อไม่ตรง — app เลือกหรือรีไซเคิล folder worktree เอง ชื่อ ticket อยู่ใน branch และ trailer ของ claim แล้ว
-ทำตามขั้นตอน wayfinder: claim ticket ก่อนเริ่ม, resolve, record (## Answer + status:resolved + เติม 1 บรรทัดใน map "Decisions so far"), ห้าม resolve เกิน 1 ticket ต่อ session
+ทำตามขั้นตอน wayfinder: claim ticket ก่อนเริ่ม, resolve, record ด้วย `wf resolve --gist` (มันเขียน ## Answer, status:resolved และบรรทัดใน map "Decisions so far" ให้ — ห้ามเติมบรรทัดนั้นเอง), ห้าม resolve เกิน 1 ticket ต่อ session
+งานใหม่ระหว่างใบ: `wf new` ก่อน แล้ว `/wayfinder-next <NN>` เปิด chip ของมัน — ห้าม `start_session` ตรง ๆ · `wf new` ไม่ยอมชื่อที่ map มีแล้ว ⇒ รันซ้ำได้ปลอดภัย (`--ref-only` พิมพ์แค่ ref) · ติดใบใน map เดียวกัน ⇒ `wf release` ใบ ไม่ใช่ `wf wait`
 ด่านตรวจและคำผ่าน: ผู้ใช้ตอบด่านตรวจ/ผ่าน ใน chip นี้เอง — ถามแต่ละด่านใน wrap_up ของเรา และตอนหยุดรอที่ด่าน ให้บอกผู้ใช้ว่าตอบที่นี่
 <merge line>
 <merge script line>
@@ -338,8 +342,8 @@ shell คือ zsh: คั่น output ด้วย `echo ---` ห้าม `e
 **When you spawn more than one chip for the same map**, append this line to every prompt in the batch — concurrent sessions will both edit `map.md`:
 
 ```
-en  Note: another session of this map is running at the same time — when recording, merge your line into "Decisions so far"; don't overwrite other tickets' lines
-th  หมายเหตุ: มี session อื่นของ map นี้รันพร้อมกัน — ตอน record ให้ merge บรรทัดใน "Decisions so far" อย่าทับของใบอื่น
+en  Note: another session of this map is running at the same time — `wf resolve` adds your "Decisions so far" line under a lock; don't edit that section by hand
+th  หมายเหตุ: มี session อื่นของ map นี้รันพร้อมกัน — `wf resolve` เติมบรรทัด "Decisions so far" ของเราใต้ lock ให้ อย่าแก้หัวข้อนั้นเอง
 ```
 
 ## This session never works the ticket
