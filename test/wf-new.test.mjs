@@ -24,6 +24,35 @@ const lastCommit = (vault) => ({
 })
 
 describe("wf new", () => {
+  test("refuses a title the effort already has, so a retried call makes no second ticket", () => {
+    const vault = vaultWith(effort([ticket("r/e/issues/01-clink.md", { title: "Plate clink too close to the bell" })]))
+    const head = git(vault, "rev-parse", "HEAD")
+    const r = run(vault, ["new", "r/e", "--type", "task", "--title", "plate clink  too close to the Bell", "--question", "q"])
+    assert.equal(r.code, 1, r.stderr)
+    assert.match(r.stderr, /r\/e#01 \(open\) already has the title "plate clink {2}too close to the Bell" — wf new would make a second ticket/)
+    assert.match(r.stderr, /^ {2}fix: wf show r\/e#01$/m)
+    assert.equal(git(vault, "rev-parse", "HEAD"), head, "no commit")
+  })
+
+  test("--force makes a second ticket with a taken title", () => {
+    const vault = vaultWith(effort([ticket("r/e/issues/01-a.md", { title: "A", status: "resolved" })]))
+    const r = run(vault, ["new", "r/e", "--type", "task", "--title", "A", "--question", "again", "--force", "--json"])
+    assert.equal(r.code, 0, r.stderr)
+    assert.equal(r.json.data.ref, "r/e#02")
+  })
+
+  test("a title taken in another effort is no duplicate", () => {
+    const vault = vaultWith([...effort(), map("r/f/map.md"), ticket("r/f/issues/01-a.md", { title: "A" })])
+    assert.equal(run(vault, ["new", "r/e", "--type", "task", "--title", "A", "--question", "q"]).code, 0)
+  })
+
+  test("--ref-only prints the new ref alone on one line", () => {
+    const vault = vaultWith(effort())
+    const r = run(vault, ["new", "r/e", "--type", "task", "--title", "A", "--question", "q", "--ref-only"])
+    assert.equal(r.code, 0, r.stderr)
+    assert.equal(r.stdout.trim(), "r/e#01")
+  })
+
   test("creates the next NN with frontmatter, the skeleton, a commit and the tickets block", () => {
     const vault = vaultWith(effort([ticket("r/e/issues/01-a.md", { title: "A" }), ticket("r/e/issues/04-d.md", { title: "D" })]))
     const { r, day } = onOneDay((day) => ({

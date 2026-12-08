@@ -68,7 +68,7 @@ describe("usage errors exit 2", () => {
     assert.match(top.stdout, /wf claim <ref> \[--by name\] \[--force\] \[--take-over\] \[--json\]/)
     assert.match(top.stdout, /wf release <ref> \[--by name\] \[--force\] \[--json\]/)
     assert.match(top.stdout, /wf wait <ref> --note "…" \[--until YYYY-MM-DD\] \[--by name\] \[--force\] \[--json\]/)
-    assert.match(top.stdout, /wf new <repo\/effort> --type research\|prototype\|grilling\|task\|R\|P\|G\|T --title "…" \[--question "…" \| stdin\] \[--blocker ref\]… \[--target-repo R\] \[--touches glob\]… \[--card url\] \[--json\]/)
+    assert.match(top.stdout, /wf new <repo\/effort> --type research\|prototype\|grilling\|task\|R\|P\|G\|T --title "…" \[--question "…" \| stdin\] \[--blocker ref\]… \[--target-repo R\] \[--touches glob\]… \[--card url\] \[--force\] \[--ref-only\] \[--json\]/)
     assert.match(top.stdout, /wf resolve <ref> \[--gist "…"\] \[--answer-file <file>\] \[--out-of-scope\] \[--json\]/)
     assert.match(top.stdout, /wf block <ref> <blocker-ref> \[--remove\] \[--json\]/)
     assert.match(top.stdout, /a blocker .* may also be NN alone: that ticket in the same effort/)
