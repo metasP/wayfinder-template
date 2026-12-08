@@ -233,6 +233,18 @@ When the map's `Notes` section doesn't say it yet, add the line `- ใบ <NN> �
 8. **Report** every session started, one line each (`#RR-LNN-title` and its session link), plus one line for anything skipped and why.
    Close the report with one line, in `language`, telling the user to answer each ticket's check gates and approve its work in that chip itself — `en` `Answer check gates and approve each ticket in that chip itself — an approval relayed from here can't merge` · `th` `ตอบด่านตรวจ/ผ่าน ใน chip นี้เอง — คำผ่านที่ส่งต่อจากที่นี่ใช้ merge ไม่ได้` (hair-v2-retro-fixes#07: a relayed "ผ่าน" couldn't merge, and nobody had said so when the chip opened).
    When you picked with no argument, add the rounds: each row left out, with its `round` and `collides_with` (and any ticket lacking `touches:`), so the user can swap one in with one word.
+9. **Then end your turn — don't watch the chips.** The map holds their state, and each chip runs its own `after <NN>`; see [Waiting sessions end](#waiting-sessions-end--they-dont-sit). When a chip's note reaches you later, answer it as that section says.
+
+## Waiting sessions end — they don't sit
+
+Every turn a session ends sends a note that wakes the session that started it, and every wake-up re-reads that session's whole context. In puff-mochi-ep01-v2 the orchestrator compacted 4 times on 37 "still waiting" notes, ticket 13's session sat ~19 h as a hub (13 wake-ups that only waited), and a session whose ticket was resolved relayed 16 status notes. The map already records who is blocked on what, so no session has to hold that in its context.
+
+- **Blocked by a ticket of this map** → `wf release <ref>`, say what blocks it, and end the session. When the blocker resolves, the ticket is back on the frontier, and the blocker's own `after <NN>` offers its chip — nobody watches.
+- **Waiting on something outside the map** (a review, a merge, a person) → `wf wait <ref> --note "…"` and end the session too. When it arrives: a new chip, or `wf resolve` the `waiting` ticket directly.
+- **Your ticket needs fix tickets first** (a final ticket gets review notes) → the fix is your blocker: `wf new` it, `wf block <ref> <fix>`, `/wayfinder-next <fix>` for its chip, `wf release <ref>`, end. Don't stay as the hub that relays the fix ticket's progress.
+- **Waiting on your own long job** (a render, the tests) → wait inside the turn (`Monitor`, or `run_in_background`, whose completion wakes you). Never end a turn on "still waiting for …".
+- **A chip ends a turn with one of three messages only:** *done* (merged / resolved), *blocked* (released or waiting — and on what), or *a question for the user* (a check gate, the go-ahead).
+- **The session that started chips** doesn't take over watching them: once they are started it ends. A note that is neither *done* nor *blocked* gets a one-line answer and no tool calls.
 
 ## Chip prompt template (write in `language`)
 
@@ -277,6 +289,7 @@ Mode: Work through the map. Do ticket <NN> (<title>) — issues/<NN>-<slug>.md
 First, before the claim, check your branch: git branch --show-current must contain <effort>-<NN> (if not, stop and report). Then work and claim in the folder you started in, even when its name doesn't match — the app picks or recycles worktree folders itself; the branch and the claim's trailers name the ticket
 Follow the wayfinder steps: claim the ticket before starting, resolve, record with `wf resolve --gist` (it writes ## Answer, status:resolved and the map's "Decisions so far" line — never add that line by hand); resolve at most 1 ticket per session
 New work mid-ticket: `wf new` first, then `/wayfinder-next <NN>` for its chip — never `start_session` directly; `wf new` refuses a title the map already has, so a retry is safe (`--ref-only` prints just the ref). Blocked by a ticket of this map: `wf release` the ticket, not `wf wait`
+Blocked or waiting ends the session — don't sit: blocked by a ticket of this map ⇒ `wf release`, say on what, end (the blocker's `after <NN>` offers this ticket again) · waiting outside the map ⇒ `wf wait`, end · need fix tickets first ⇒ `wf new` them, `wf block <ref> <fix>`, `/wayfinder-next <fix>`, `wf release`, end — don't stay as their hub · your own render/tests ⇒ wait inside the turn (`Monitor` or `run_in_background`), never end a turn on "still waiting" · end a turn with one of three messages only: done, blocked, or a question for the user
 Check gates and the go-ahead: the user answers them in this chip itself — ask each one in your own wrap_up, and when you stop at a gate, tell the user to answer here
 <merge line>
 <merge script line>
@@ -314,6 +327,7 @@ Map: <absolute map.md path>
 ก่อน claim ให้ตรวจ branch ก่อน: git branch --show-current ต้องมี <effort>-<NN> (ถ้าไม่มี หยุดแล้วรายงาน) · แล้วทำงานและ claim ใน folder ที่ได้มาเลย แม้ชื่อไม่ตรง — app เลือกหรือรีไซเคิล folder worktree เอง ชื่อ ticket อยู่ใน branch และ trailer ของ claim แล้ว
 ทำตามขั้นตอน wayfinder: claim ticket ก่อนเริ่ม, resolve, record ด้วย `wf resolve --gist` (มันเขียน ## Answer, status:resolved และบรรทัดใน map "Decisions so far" ให้ — ห้ามเติมบรรทัดนั้นเอง), ห้าม resolve เกิน 1 ticket ต่อ session
 งานใหม่ระหว่างใบ: `wf new` ก่อน แล้ว `/wayfinder-next <NN>` เปิด chip ของมัน — ห้าม `start_session` ตรง ๆ · `wf new` ไม่ยอมชื่อที่ map มีแล้ว ⇒ รันซ้ำได้ปลอดภัย (`--ref-only` พิมพ์แค่ ref) · ติดใบใน map เดียวกัน ⇒ `wf release` ใบ ไม่ใช่ `wf wait`
+ติดหรือรอ ⇒ จบ session ไม่นั่งรอ: ติดใบใน map เดียวกัน ⇒ `wf release` บอกว่าติดอะไร แล้วจบ (`after <NN>` ของใบที่ปลดเราจะเสนอใบนี้ใหม่เอง) · รอของนอก map ⇒ `wf wait` แล้วจบ · ต้องมีใบแก้ก่อน ⇒ `wf new` ใบแก้ · `wf block <ref> <ใบแก้>` · `/wayfinder-next <ใบแก้>` · `wf release` · จบ — ไม่เป็นศูนย์กลางเฝ้าใบแก้ · รอ render/test ของตัวเอง ⇒ รอในรอบเดียวกัน (`Monitor` หรือ `run_in_background`) ห้ามจบรอบด้วย "ยังรอ…" · จบรอบด้วยข้อความแค่สามแบบ: เสร็จ · ติด · ถามผู้ใช้
 ด่านตรวจและคำผ่าน: ผู้ใช้ตอบด่านตรวจ/ผ่าน ใน chip นี้เอง — ถามแต่ละด่านใน wrap_up ของเรา และตอนหยุดรอที่ด่าน ให้บอกผู้ใช้ว่าตอบที่นี่
 <merge line>
 <merge script line>
