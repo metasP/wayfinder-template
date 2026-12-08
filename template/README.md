@@ -411,6 +411,19 @@ node <vault>/_tools/wf.mjs <verb> [args] [--json]
 - **รอของนอก** — `wf wait <ref> --note "…"` (ใบ `waiting` อยู่แล้ว ⇒ รันซ้ำเพื่อเปลี่ยน note) · เลิกรอหรือปล่อยมือ ⇒ `wf release <ref>` ·
   รอใบใน map เดียวกัน (blocker ยังไม่ resolve) ⇒ `wf wait` ไม่ยอม: `wf release <ref>` แล้ว chip ถัดไป claim ได้ปกติ ไม่ต้อง `--take-over` ·
   ทำใบ `waiting` ของ session อื่นต่อ ⇒ `wf claim <ref> --take-over`
+- **ติดรอ ⇒ จบ session ไม่นั่งรอ** — map เก็บสถานะไว้ให้แล้ว · session ที่ค้างรอตื่นทุกครั้งที่มี note เข้า และแต่ละรอบอ่าน
+  context ทั้งก้อนซ้ำ (puff-mochi-ep01-v2: session หลัก compact 4 ครั้งจาก 37 รอบที่ตอบแค่ "ยังรออยู่" · ใบ 13 เป็นศูนย์กลาง ~19 ชม.)
+  - ติดใบใน map เดียวกัน ⇒ `wf release <ref>` แล้วจบ session · blocker resolve เมื่อไร ใบกลับเข้า frontier เอง และ `after <NN>`
+    ของ session ที่ resolve blocker เสนอ chip ใหม่ให้ใบนี้ — ไม่มีใครต้องเฝ้า
+  - รอของนอก map (review · merge · คนกดปุ่ม) ⇒ `wf wait <ref> --note "…"` แล้วจบ session เช่นกัน · ของมาแล้ว ⇒ chip ใหม่
+    `/wayfinder-next <NN>` หรือ `wf resolve` ใบ `waiting` ตรง ๆ
+  - ใบที่ต้องมีใบแก้ก่อนจบได้ (เช่นใบ final ได้ note จากคนตรวจ) ⇒ ใบแก้คือ blocker ของใบเรา: `wf new` ใบแก้ ·
+    `wf block <ref> <ใบแก้>` · `/wayfinder-next <ใบแก้>` เปิด chip · `wf release <ref>` · จบ session — ไม่เป็นศูนย์กลางที่เฝ้า
+    และส่งต่อสถานะของใบแก้
+  - รองานยาวของตัวเอง (render · test) ⇒ รอในรอบเดียวกัน (`Monitor` หรือ `run_in_background` ที่ปลุกเราเมื่อเสร็จ) · ห้ามจบรอบ
+    ด้วยข้อความ "ยังรอ…" — ทุกรอบที่จบส่ง note ไปปลุก session ที่เปิดเรา
+  - chip จบรอบด้วยข้อความแค่สามแบบ: **เสร็จ** (merge/resolve แล้ว) · **ติด** (release/wait แล้ว บอกว่าติดอะไร) · **ถามผู้ใช้**
+    (ด่านตรวจ · go-ahead) · session ที่เปิด chip ไม่รับช่วงเฝ้า: เปิดเสร็จก็จบ · note ที่ไม่ใช่เสร็จ/ติด ⇒ ตอบบรรทัดเดียว ไม่เรียก tool
 - **1 session resolve ได้ 1 ใบ** ยกเว้น research
 
 ### Research — ไม่สร้าง branch
