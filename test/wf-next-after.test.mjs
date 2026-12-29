@@ -91,6 +91,20 @@ describe("wf next-after", () => {
     assert.equal(after([M(), T("01", DONE, branch), T("02", { ...DONE, title: "Integrate: feat/e → develop" })]).action.kind, "close")
   })
 
+  test("a branch or repo name a shell would act on is reported, never put in a command", () => {
+    for (const fields of [
+      { target_branch: "feat/$(touch pwned)" },
+      { target_branch: "feat/`id`" },
+      { target_branch: 'feat/x";id;"' },
+      { target_branch: "feat/e", target_repo: "app;id" },
+      { target_branch: "feat/e", target_repo: "--yes" },
+    ]) {
+      const d = after([M(), T("01", { ...DONE, ...fields })])
+      assert.deepEqual([d.action.kind, d.can_close], ["fix", false], JSON.stringify(fields))
+      assert.doesNotMatch(d.text, /wf new/)
+    }
+  })
+
   test("an integrate ticket that names a feature branch covers only that one", () => {
     const M1 = T("01", { ...DONE, target_branch: "feat/e-m1" })
     const M2 = T("02", { ...DONE, target_branch: "feat/e-m2" })

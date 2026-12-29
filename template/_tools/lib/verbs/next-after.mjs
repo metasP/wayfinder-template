@@ -18,6 +18,8 @@ const COMMENT_RE = /<!--[\s\S]*?-->/g
 const TARGET_LINE_RE = /^\*\*Target branch:\*\*\s*`?(feat\/[^\s`]+)/m
 const INTEGRATE_RE = /\bintegrate\b/i
 const FEAT_RE = /\bfeat\/[\w./-]+/g
+// Vault text that may go into a printed command: nothing a shell would expand, split or read as a flag.
+const SHELL_SAFE_RE = /^[A-Za-z0-9_][\w./-]*$/
 
 const holderOf = (index, t, row) => {
   const state = ticketState(index, t) ?? t.status
@@ -71,6 +73,12 @@ const actionOf = ({ m, offer, holders, integrate, fog, refusal }) => {
     }
   if (holders.length) return { kind: "wait", text: "nothing to offer: name the tickets above that hold the map in your recap" }
   if (integrate.length) {
+    const unsafe = [m.key, ...integrate.flatMap(({ repo, branch }) => [repo, branch])].filter((name) => !SHELL_SAFE_RE.test(name))
+    if (unsafe.length)
+      return {
+        kind: "fix",
+        text: `a feature branch has no integrate ticket, and these names are not plain repo or branch names, so no command is printed: ${[...new Set(unsafe)].map((n) => JSON.stringify(n)).join(", ")}. Tell the user; run nothing that contains them`,
+      }
     const news = integrate.map(
       ({ repo, branch }) =>
         `wf new ${m.key} --type task --title "integrate ${repo}: ${branch} → <base branch>"${repo === m.repo ? "" : ` --target-repo ${repo}`} --question "**…**"`,
