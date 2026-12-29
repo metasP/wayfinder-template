@@ -17,6 +17,7 @@ const COMMENT_RE = /<!--[\s\S]*?-->/g
 // A ticket's branch when it is a feature branch: `target_branch:`, or a `**Target branch:** feat/…` body line.
 const TARGET_LINE_RE = /^\*\*Target branch:\*\*\s*`?(feat\/[^\s`]+)/m
 const INTEGRATE_RE = /\bintegrate\b/i
+const FEAT_RE = /\bfeat\/[\w./-]+/g
 
 const holderOf = (index, t, row) => {
   const state = ticketState(index, t) ?? t.status
@@ -29,15 +30,19 @@ const holderOf = (index, t, row) => {
   return { ref: t.ref, state: state === "ready" ? "held" : state, type: t.type, title: t.title, why: why ? why() : `status ${t.status}` }
 }
 
-// Feature branches the map's tickets landed in whose repo has no ticket titled "integrate …".
+// Feature branches the map's tickets landed in that no ticket titled "integrate …" of the same repo covers.
+// A title that names feature branches covers only those (one repo may have several); any other covers them all.
 const unintegrated = (ctx, tickets) => {
   const repoOf = (t) => t.targetRepo ?? t.repo
-  const integrated = new Set(tickets.filter((t) => INTEGRATE_RE.test(t.title ?? "")).map(repoOf))
+  const integrates = tickets
+    .filter((t) => INTEGRATE_RE.test(t.title ?? ""))
+    .map((t) => ({ repo: repoOf(t), named: t.title.match(FEAT_RE) }))
+  const isCovered = (repo, branch) => integrates.some((i) => i.repo === repo && (!i.named || i.named.includes(branch)))
   const branches = new Map()
   for (const t of tickets) {
     const declared = String(t.frontmatter.target_branch ?? "")
     const branch = declared ? declared.match(/^feat\/\S+/)?.[0] : ctx.textOf(t.path)?.match(TARGET_LINE_RE)?.[1]
-    if (branch && !integrated.has(repoOf(t))) branches.set(`${repoOf(t)} ${branch}`, { repo: repoOf(t), branch })
+    if (branch && !isCovered(repoOf(t), branch)) branches.set(`${repoOf(t)} ${branch}`, { repo: repoOf(t), branch })
   }
   return [...branches.values()]
 }

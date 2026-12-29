@@ -91,6 +91,16 @@ describe("wf next-after", () => {
     assert.equal(after([M(), T("01", DONE, branch), T("02", { ...DONE, title: "Integrate: feat/e → develop" })]).action.kind, "close")
   })
 
+  test("an integrate ticket that names a feature branch covers only that one", () => {
+    const M1 = T("01", { ...DONE, target_branch: "feat/e-m1" })
+    const M2 = T("02", { ...DONE, target_branch: "feat/e-m2" })
+    const d = after([M(), M1, M2, T("03", { ...DONE, title: "integrate r: feat/e-m1 → develop" })])
+    assert.equal(d.action.kind, "integrate")
+    assert.match(d.action.text, /feat\/e-m2/)
+    assert.doesNotMatch(d.action.text, /feat\/e-m1/)
+    assert.equal(after([M(), M1, M2, T("03", { ...DONE, title: "integrate everything" })]).action.kind, "close")
+  })
+
   test("a map that is not active offers nothing", () => {
     const d = after([M({ status: "paused", status_note: "later" }), T("01", DONE), T("02")])
     assert.deepEqual([d.offer, d.action.kind, d.can_close], [[], "inactive", false])
