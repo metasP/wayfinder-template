@@ -162,6 +162,13 @@ describe("wayfinder-next skill", () => {
     assert.match(SKILL, /\*\*This session never works the ticket\*\*[^\n]*never runs `wf claim`/)
   })
 
+  test("always passes model: this session's by default, Sonnet only for mechanical or read-only tickets, no version", () => {
+    const bullet = SKILL.match(/^ {3}- `model`: .*$/m)[0]
+    assert.match(bullet, /\*\*always pass it\*\*.*this session's own model id.*Sonnet id only.*mechanical or read-only.*Never lower for payments, auth, migrations, order-paid or design/)
+    assert.doesNotMatch(ALL, /\b(?:opus|sonnet|haiku|claude)[- ]\d/i, "a model version is hard-coded")
+    assert.match(sectionOf(EMPTY, "Complete map"), /`model` this session's own id/)
+  })
+
   test("closes a complete map with wf map-status done and leaves a /retro card from its retro_prompt", () => {
     const complete = sectionOf(EMPTY, "Complete map")
     assert.match(complete, /node __VAULT__\/_tools\/wf\.mjs map-status \S+ done --json/)

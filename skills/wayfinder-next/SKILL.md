@@ -54,6 +54,7 @@ Anything else names a ticket: find it in the map's `## Tickets`; ask if it is am
 6. **Start one session per ticket** with `mcp__ccd_session__start_session` (load it with `ToolSearch` when deferred). Build the prompt from `chip-prompt.md`, then pass:
    - `initiation`: **`"user_asked"`** — running this skill is the request. Never `"offer"`: its **Do it here** button turns this session into the ticket's.
    - `context`: `"fresh"` · `use_worktree`: `true` (`false` for a [vault-only ticket](#vault-only-ticket))
+   - `model`: **always pass it**; left out, the session may start on a cheaper model than this one. Default: this session's own model id. A Sonnet id only for a ticket that is mechanical or read-only. Never lower for payments, auth, migrations, order-paid or design. A higher model than this session's is ignored: when a ticket needs one, say so in the report.
    - `title`: `#RR-LNN-<short title>`, at most 60 characters ([Title](#title))
    - `branch_name`: **`<effort>-<NN>`**, e.g. `checkout-redesign-07`. It names the branch only: the app picks the folder itself and may recycle an old one.
    - `name`: first letter of each word of the effort, then `-<NN>` (`cr-07`), at most 24 characters

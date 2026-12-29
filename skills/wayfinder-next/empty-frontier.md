@@ -47,4 +47,4 @@ node __VAULT__/_tools/wf.mjs map-status <repo/effort> done --json
 ```
 
 - Refused (a pending ticket, a lint error, a branch that never reached main) → report `error.message` and its fix, and stop; never add `--force` on your own.
-- Done → `mcp__ccd_session__start_session` once: `initiation` `"own_initiative"`, `context` `"fresh"`, `use_worktree` `false`, `title` `Retro: <repo>/<effort>`, `background` at least 80 characters (the closed map and its Destination), `prompt` **exactly** `data.retro_prompt`. Report the closed map and the card; start no chip.
+- Done → `mcp__ccd_session__start_session` once: `initiation` `"own_initiative"`, `context` `"fresh"`, `use_worktree` `false`, `model` this session's own id, `title` `Retro: <repo>/<effort>`, `background` at least 80 characters (the closed map and its Destination), `prompt` **exactly** `data.retro_prompt`. Report the closed map and the card; start no chip.
