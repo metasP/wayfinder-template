@@ -442,6 +442,7 @@ want.
 | `<repo>/<effort>/` — every map, ticket, and asset | your actual work |
 | `Wayfinder Config.md` | your tuning: staleness thresholds, colours, status labels |
 | `Wayfinder Picks.md` | your own "what do I pick up next" rules |
+| `_local/` | your own rules for this vault; `_local/chip-lines.md` adds lines to the chips `/wayfinder-next` builds |
 | `example-repo/` | placed on install only; once deleted it stays deleted |
 | your settings inside `.obsidian/` | the Dataview **plugin code** updates; your **settings** do not — overwriting them would silently switch off other plugins you enabled and lose Graph View colours you tuned |
 | anything you added yourself, anywhere | the updater walks the manifest, it does not sweep for strangers |

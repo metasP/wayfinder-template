@@ -23,7 +23,7 @@ vault นี้อยู่นอก repo และมี git ของตัว
 | `_tools/**` (ยกเว้น `_tools/harness-kit/` ที่เป็นของคุณ) | `template/_tools/**` |
 | `~/.claude/skills/wayfinder-next/` (สกิลที่ติดตั้ง — ไม่มี git ให้กู้) | `skills/wayfinder-next/` |
 
-ของคุณที่ update ไม่แตะ: `<repo>/<effort>/` · `Wayfinder Config.md` · `Wayfinder Picks.md` (หัวข้อ "ของคุณ ที่การอัปเดตไม่แตะ" ใน SETUP.md)
+ของคุณที่ update ไม่แตะ: `<repo>/<effort>/` · `Wayfinder Config.md` · `Wayfinder Picks.md` · `_local/` (หัวข้อ "ของคุณ ที่การอัปเดตไม่แตะ" ใน SETUP.md)
 
 **ลำดับที่ถูก**
 

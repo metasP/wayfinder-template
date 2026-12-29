@@ -75,7 +75,7 @@ const actionOf = ({ m, offer, holders, integrate, fog, refusal }) => {
   if (refusal) return { kind: "fix", text: `the map can't close yet: ${refusal.message}${refusal.details.map((d) => `\n  ${d}`).join("")}` }
   const close =
     `run wf map-status ${m.key} done without asking, then start_session with initiation "own_initiative", context "fresh", use_worktree false, ` +
-    `title "Retro: ${m.key}" and its data.retro_prompt as the whole prompt`
+    `title "Retro: ${m.key}", a background of 80+ characters (the closed map and its Destination) and its data.retro_prompt as the whole prompt`
   if (fog) return { kind: "fog", text: `read "Not yet specified" above: if it still names work, offer to open that ticket (wf new only on the click); if not, ${close}` }
   return { kind: "close", text: close }
 }
