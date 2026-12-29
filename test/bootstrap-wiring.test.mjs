@@ -7,7 +7,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises"
 import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { isWriteEdit, wfAllowRule, wireSettings } from "../template/_tools/lib/wiring.mjs"
+import { isWriteEdit, wfAllowRule, wfBlock, wireSettings } from "../template/_tools/lib/wiring.mjs"
 import { readClaudeFiles, wireClaudeFiles } from "../template/_tools/lib/bootstrap/claude.mjs"
 
 describe("isWriteEdit", () => {
@@ -110,5 +110,19 @@ describe("steps 4f/4g: a ~/.claude file edited after bootstrap read it", () => {
     assert.equal(r.failed, 0)
     const text = readFileSync(files.claudeMdPath, "utf8")
     assert.ok(text.startsWith("# Mine\n\n- A memory saved meanwhile.\n\n<!-- wayfinder-template:begin"), text)
+  })
+})
+
+describe("the CLAUDE.md block", () => {
+  test("sends an agent to one section per operation, the vault's _local rules first", () => {
+    const block = wfBlock("/tmp/vault")
+    assert.match(block, /read the section of its\n`README\.md` for that operation, not the whole file/)
+    assert.ok(block.indexOf("`_local/README.md`") < block.indexOf("§ Wayfinding operations"), "_local is not first")
+  })
+
+  test("leaves where specs and build tickets live to the vault", () => {
+    const block = wfBlock("/tmp/vault")
+    assert.match(block, /`_local\/README\.md`[^§]*wins over[^§]*where specs and build tickets live/)
+    assert.doesNotMatch(block, /not in the vault/)
   })
 })
