@@ -47,7 +47,7 @@ The shell is zsh: separate outputs with `echo ---`, never `echo =====` (zsh read
 repo:
 
 ```
-First, before the claim, check your branch: git branch --show-current must contain <effort>-<NN> (if not, stop and report). Then work and claim in the folder you started in, even when its name doesn't match — the app picks or recycles worktree folders itself; the branch and the claim's trailers name the ticket
+First, before the claim, check the repo: git rev-parse --show-toplevel must print <main checkout> or one of its worktrees (the first line of git worktree list is then <main checkout>). Another repo: stop and report. Nothing else here is a reason to stop: the app picks or recycles worktree folders itself, and the claim's trailers name the ticket, so work and claim in the folder you started in. When the branch carries another ticket's work, start your own from the base with git switch -c <effort>-<NN> before the claim
 ```
 
 vault-only:

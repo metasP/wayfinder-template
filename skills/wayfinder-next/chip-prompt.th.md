@@ -47,7 +47,7 @@ shell คือ zsh: คั่น output ด้วย `echo ---` ห้าม `e
 repo:
 
 ```
-ก่อน claim ให้ตรวจ branch ก่อน: git branch --show-current ต้องมี <effort>-<NN> (ถ้าไม่มี หยุดแล้วรายงาน) · แล้วทำงานและ claim ใน folder ที่ได้มาเลย แม้ชื่อไม่ตรง — app เลือกหรือรีไซเคิล folder worktree เอง ชื่อ ticket อยู่ใน branch และ trailer ของ claim แล้ว
+ก่อน claim ให้ตรวจ repo ก่อน: git rev-parse --show-toplevel ต้องพิมพ์ <main checkout> หรือ worktree ของมัน (บรรทัดแรกของ git worktree list คือ <main checkout>) · เป็น repo อื่น ให้หยุดแล้วรายงาน · นอกนั้นไม่ใช่เหตุให้หยุด: app เลือกหรือรีไซเคิล folder worktree เอง และ trailer ของ claim บอก ticket อยู่แล้ว จึงทำงานและ claim ใน folder ที่เริ่มเลย · ถ้า branch มีงานของ ticket อื่นติดมา ให้แตกของตัวเองจาก base ด้วย git switch -c <effort>-<NN> ก่อน claim
 ```
 
 vault-only:

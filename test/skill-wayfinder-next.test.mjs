@@ -181,6 +181,13 @@ describe("wayfinder-next skill", () => {
     assert.match(step, /\*\*Warn\*\*[^\n]*`<effort>-<NN>`[^\n]*not in the ticket's repo[^\n]*recycled folder[^\n]*leave it/)
   })
 
+  test("a chip stops at the start only when it is in another repo, not over a branch or folder name", () => {
+    const [en, th] = LANGS.map(([, text]) => linesOf(text, "`<start check line>`").repo)
+    assert.match(en, /git rev-parse --show-toplevel must print <main checkout> or one of its worktrees.*Another repo: stop and report\. Nothing else/)
+    assert.match(th, /git rev-parse --show-toplevel ต้องพิมพ์ <main checkout> หรือ worktree ของมัน.*เป็น repo อื่น ให้หยุดแล้วรายงาน · นอกนั้นไม่ใช่เหตุให้หยุด/)
+    for (const line of [en, th]) assert.doesNotMatch(line, /show-current/)
+  })
+
   test("no chip prompt moves the session to another worktree", () => {
     for (const [, text] of LANGS) {
       assert.ok(linesOf(text, "`<start check line>`").repo, "no start check for a repo ticket")
