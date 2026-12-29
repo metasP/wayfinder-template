@@ -408,6 +408,8 @@ What every write verb does, in order:
 - Each key takes `asc` or `desc`. An unknown key is a lint `error` and is ignored when sorting.
 - `wayfinder-next` takes candidates in `wf frontier` order. The agent only decides whether two candidates
   collide (same files or same repo), walking the list from the top.
+- `wf next-after <ref>` gives a ticket's session its next action after `wf resolve` (the round-1 tickets to offer, what
+  holds the map, or closing it), read-only, so a chip loads `wayfinder-next` only when the user clicks.
 
 ### Dashboard lint panel (closes *Not yet specified* #2)
 
