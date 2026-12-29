@@ -14,6 +14,8 @@ Map: <absolute map.md path>
 <start check line>
 <flag line>
 ทำตามขั้นตอน wayfinder: claim ticket ก่อนเริ่ม, ทำงาน, แล้ว record ด้วย wf resolve — มันเขียน ## Answer และบรรทัด "Decisions so far" ของ map ให้เอง ห้ามแก้หัวข้อนั้นด้วยมือ, ห้าม resolve เกิน 1 ticket ต่อ session
+งานใหม่ระหว่างใบ: wf new ก่อน แล้ว /wayfinder-next <NN> เปิด chip ของมัน — ห้าม start_session ตรง ๆ · wf new ไม่ยอมชื่อที่ map มีแล้ว ⇒ รันซ้ำได้ปลอดภัย (--ref-only พิมพ์แค่ ref)
+ติดหรือรอ ⇒ จบ session ไม่นั่งรอ: ติดใบใน map เดียวกัน ⇒ wf release (ไม่ใช่ wf wait) บอกว่าติดอะไร แล้วจบ — session ของใบที่ปลดเราจะเสนอใบนี้ใหม่หลัง resolve · รอของนอก map ⇒ wf wait แล้วจบ · ต้องมีใบแก้ก่อน ⇒ wf new ใบแก้ · wf block <ref> <ใบแก้> · /wayfinder-next <ใบแก้> · wf release · จบ — ไม่เป็นศูนย์กลางเฝ้าใบแก้ · รอ render/test ของตัวเอง ⇒ รอในรอบเดียวกัน (Monitor หรือ run_in_background) ห้ามจบรอบด้วย "ยังรอ…" · จบรอบด้วยข้อความแค่สามแบบ: เสร็จ · ติด · ถามผู้ใช้
 ด่านตรวจและคำผ่าน: ผู้ใช้ตอบด่านตรวจ/ผ่าน ใน chip นี้เอง — ถามแต่ละด่านใน wrap_up ของเรา และตอนหยุดรอที่ด่าน ให้บอกผู้ใช้ว่าตอบที่นี่
 <merge line>
 <merge script line>

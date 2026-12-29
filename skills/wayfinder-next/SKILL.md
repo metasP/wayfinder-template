@@ -79,7 +79,9 @@ The repo it changes is the vault itself: that repo's name is the last folder of 
 
 ## Rules
 
+- **A ticket first, then its chip.** Work without a ticket gets one with `wf new` (it refuses a title the map already has; `--force` when a second one is meant), then its chip through this skill; never a bare `start_session`, whose chip has no `#RR-LNN` title and no `<effort>-<NN>` branch.
 - **One chip = one ticket.** Several tickets are several chips.
 - **This session never works the ticket**: it never runs `wf claim` for one it starts, edits its files or answers its `## Question`. If a **Do it here** / **New session** card appears, the answer is **New session**.
-- **Report changes only.** When a chip's note wakes you, report what changed since your last report, a line each; no change, no report, and never "still waiting". Offer no next chips from a note: the ticket's own session does that and closes the map.
+- **Then end your turn; don't watch the chips.** The map holds their state, and every wake-up re-reads this session's whole context.
+- **Report changes only.** When a chip's note says *done* or *blocked*, report what changed since your last report, a line each. Any other note: one line, no tool calls, never "still waiting". Offer no next chips from a note: the ticket's own session does that and closes the map.
 - **Approval happens in the chip.** When a chip waits for approval, point the user to it with its link; never relay an approval by `SendMessage` (auto mode refuses the push and merge).

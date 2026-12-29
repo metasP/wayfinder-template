@@ -14,6 +14,8 @@ Mode: Work through the map. Do ticket <NN> (<title>) — issues/<NN>-<slug>.md
 <start check line>
 <flag line>
 Follow the wayfinder steps: claim the ticket before starting, then work, then record with wf resolve — it writes ## Answer and the map's "Decisions so far" line itself, so never edit that section by hand; resolve at most 1 ticket per session
+New work mid-ticket: wf new first, then /wayfinder-next <NN> for its chip — never start_session directly; wf new refuses a title the map already has, so a retry is safe (--ref-only prints just the ref)
+Blocked or waiting ends the session — don't sit: blocked by a ticket of this map ⇒ wf release (not wf wait), say on what, end; the blocker's session offers this ticket again after its resolve · waiting outside the map ⇒ wf wait, end · need fix tickets first ⇒ wf new them, wf block <ref> <fix>, /wayfinder-next <fix>, wf release, end — don't stay as their hub · your own render/tests ⇒ wait inside the turn (Monitor or run_in_background), never end a turn on "still waiting" · end a turn with one of three messages only: done, blocked, or a question for the user
 Check gates and the go-ahead: the user answers them in this chip itself — ask each one in your own wrap_up, and when you stop at a gate, tell the user to answer here
 <merge line>
 <merge script line>
