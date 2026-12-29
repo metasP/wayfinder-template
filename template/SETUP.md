@@ -28,6 +28,7 @@ git pull
 | `<repo>/<effort>/` ทุกโฟลเดอร์ | งานจริงของคุณ — map, ticket, assets |
 | `Wayfinder Config.md` | ค่าที่คุณจูน: เส้นแบ่ง "นิ่งมานาน", สี, ป้ายสถานะ |
 | `Wayfinder Picks.md` | กฎ "หยิบอันไหนต่อ" ที่คุณเขียนเอง |
+| `_local/` | กติกาของ vault นี้เอง · `_local/chip-lines.md` (ถ้ามี) = บรรทัดที่ `/wayfinder-next` เติมหรือใช้แทนใน prompt ของ chip — รูปแบบอยู่ใน `chip-prompt.md` ของสกิล |
 | `.obsidian/workspace.json` | เลย์เอาต์ pane ของเครื่องคุณ (ไม่ถูก track อยู่แล้ว) |
 | ของแปลกปลอมที่คุณเพิ่มเอง | ตัวอัปเดตเดินตามรายชื่อไฟล์ของ template เท่านั้น |
 

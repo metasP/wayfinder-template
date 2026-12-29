@@ -19,7 +19,7 @@ const PLACEHOLDERS = new Set(Object.values(NOTE_TEXT.destinationPlaceholder))
 // The agent can't invoke /retro (disable-model-invocation); a side session whose prompt is the command
 // can, so the reminder tells the agent to start one rather than wait for the user to type it.
 // The path is absolute: the side session may start in a work repo, not the vault.
-const retroPromptOf = (vault, key) => `/retro every session that touched ${vault}/${key}/`
+export const retroPromptOf = (vault, key) => `/retro every session that touched ${vault}/${key}/`
 const retroOf = (prompt) =>
   `start a side session yourself (start_session, own_initiative) with the prompt: ${prompt} — ` +
   `you can't invoke /retro, and it writes the map's ## Retro`
@@ -89,6 +89,14 @@ const assertNothingPending = (index, m) => {
   })
 }
 
+/** Throws the refusal `map-status <m> done` gives: a pending ticket, then (unless `force`) lint errors and unmerged branches. */
+export const assertClosable = (ctx, m, { force = false } = {}) => {
+  assertNothingPending(ctx.index, m)
+  if (force) return
+  assertLintClean(ctx, m)
+  assertMerged(ctx, m)
+}
+
 // The map that replaces this one — another effort's — as the wikilink `superseded_by` holds.
 const successorArg = (input, ctx, m, to) => {
   if (input === undefined) return null
@@ -119,9 +127,7 @@ export default {
     const m = mapArg(positionals[0], ctx, "map-status moves a map that exists")
     assertTransition(m, to)
     if (to === "active") assertDestination(m, ctx.textOf(m.path))
-    if (to === "done") assertNothingPending(ctx.index, m)
-    if (to === "done" && flags.force !== true) assertLintClean(ctx, m)
-    if (to === "done" && flags.force !== true) assertMerged(ctx, m)
+    if (to === "done") assertClosable(ctx, m, { force: flags.force === true })
     const supersededBy = successorArg(flags["superseded-by"], ctx, m, to)
     const fields = { status: to, status_since: ctx.today, status_note: flags.note, superseded_by: supersededBy }
     const text = editFrontmatter(ctx.textOf(m.path), Object.entries(fields))

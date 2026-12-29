@@ -201,16 +201,19 @@ export const wfBlock = (vault) => {
 
 The tracker for \`/wayfinder\` is the vault at **\`${vault}\`**, whatever repo the
 session runs in — in place of \`.scratch/\`, GitHub issues, or a repo's
-\`docs/agents/issue-tracker.md\`. Before any tracker operation, read its \`README.md\`:
+\`docs/agents/issue-tracker.md\`. Before a tracker operation, read the section of its
+\`README.md\` for that operation, not the whole file:
 
+- **\`_local/README.md\`**, when the vault has one — the vault's own rules. Start with its
+  section for the operation; it wins over the README, this block and a skill's own
+  text, including on where specs and build tickets live.
 - **§ Wayfinding operations** — maps and tickets: chart, claim, resolve, frontier.
 - **§ Spec & ticket operations** — what the build skills after it (\`/to-spec\`,
-  \`/to-tickets\`, \`/implement\`, \`/implement-spec\`) do to the vault. Specs and build
-  tickets live where the work repo's own tracker config says, not in the vault; the
-  map keeps a \`## Build board\` that points at them.
+  \`/to-tickets\`, \`/implement\`, \`/implement-spec\`) do to the vault, and where specs
+  and build tickets live.
 
-Those sections own the layout, frontmatter, and operations, and win where a skill's
-own text disagrees.
+The README's sections own the layout, frontmatter, and operations, and win where a
+skill's own text disagrees.
 
 - **Tracker state changes go through \`wf\`**, run by absolute path:
   \`${wf} <verb>\`

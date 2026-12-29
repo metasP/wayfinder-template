@@ -27,6 +27,13 @@ const row = (index, t, plan) => ({
   collisions: plan.get(t.ref).collisions,
 })
 
+/** `tickets` (one frontier, in pick order) as rows, dealt into rounds beside every claimed ticket. */
+export const frontierRows = (index, tickets) => {
+  const isSerial = (key) => index.maps.get(key)?.serial === true
+  const plan = planRounds(tickets, { inFlight: inFlightOf(index), isSerial })
+  return tickets.map((t) => row(index, t, plan))
+}
+
 // One block per round, `round N` then its tickets in pick order; a later round's line names what it waits
 // for and why — the overlapping files, a ticket with no `touches:`, or a serial map (ship-path-hygiene#18).
 const textOf = (rows) => {
@@ -59,9 +66,7 @@ export default {
     const only = effortOf(flags.effort)
     const from = effortOf(flags.from) ?? only
     const tickets = frontier(index, { repo: flags.repo, from, sort }).filter((t) => !only || t.effortKey === only)
-    const isSerial = (key) => index.maps.get(key)?.serial === true
-    const plan = planRounds(tickets, { inFlight: inFlightOf(index), isSerial })
-    const rows = tickets.map((t) => row(index, t, plan))
+    const rows = frontierRows(index, tickets)
     return { data: { tickets: rows }, text: textOf(rows) }
   },
 }
